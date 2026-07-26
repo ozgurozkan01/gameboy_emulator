@@ -124,6 +124,7 @@ private:
     void swap(uint8_t &reg8) noexcept;
 
     bool is_halted;
+    bool is_halt_bugged;
 
     RegisterPair af;
     RegisterPair bc;

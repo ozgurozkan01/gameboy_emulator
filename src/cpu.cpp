@@ -10,6 +10,7 @@ CPU::CPU(MMU &mmu, InterruptController &interrupt_controller, Timer &timer) noex
     interrupt_controller(interrupt_controller)
 {
     is_halted = false;
+    is_halt_bugged = false;
 
     af.word = 0x01B0;
     bc.word = 0x0013;
@@ -22,6 +23,12 @@ CPU::CPU(MMU &mmu, InterruptController &interrupt_controller, Timer &timer) noex
 }
 
 void CPU::execute_instructions() noexcept {
+    static uint64_t last_debug = 0;
+    if (total_cycle - last_debug >= 500000) {
+        last_debug = total_cycle;
+        std::cout << "  -> LDH offset: 0x" << std::hex << (int)mmu.read(pc + 1) << std::endl;
+    }
+
     if (is_halted) {
         timer.tick(4, mmu);
         update_clock_cycles(4);
@@ -43,6 +50,11 @@ void CPU::execute_instructions() noexcept {
         return;
     }
     
+    bool is_current_instruction_bugged = is_halt_bugged;
+    is_halt_bugged = false;
+    // This is for returning old pc after halt bug activated.
+    const uint16_t pc_before_execution = pc;
+
     const uint8_t opcode = mmu.read(pc);
 
     switch (opcode)
@@ -429,7 +441,14 @@ void CPU::execute_instructions() noexcept {
             ld(hl.word, hl.bytes.low);
             break;
         case 0x76:
-            is_halted = true;
+            if (!interrupt_controller.get_ime() && interrupt_controller.has_pending_interrupt())
+            {
+                is_halt_bugged = true;
+            }
+            else
+            {
+                is_halted = true;
+            }
             pc++;
             break;
         case 0x77:
@@ -687,7 +706,7 @@ void CPU::execute_instructions() noexcept {
             break;
         case 0xcb:
             execute_cb_instructions();
-            return;
+            break;
         case 0xcc:
             call_cc(get_flag(Flag::zero));
             break;
@@ -878,6 +897,11 @@ void CPU::execute_instructions() noexcept {
         default:
             std::cout << "DEFAULT CASE RAN : 0x" << std::hex << (int)opcode << std::endl;
             exit(-1);
+    }
+
+    if (is_current_instruction_bugged)
+    {
+        pc = pc_before_execution;
     }
 }
 
