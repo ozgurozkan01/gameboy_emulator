@@ -16,10 +16,8 @@ public:
     [[nodiscard]] uint8_t read(uint16_t address) const noexcept;
 private:
 
-    uint16_t get_tima_threshold() const noexcept; 
-
+    [[nodiscard]] uint16_t get_tima_threshold() const noexcept; 
     [[nodiscard]] bool is_timer_enabled() const noexcept;
-
 
     uint16_t div_counter{};
     uint16_t tima_counter{};
