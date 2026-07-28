@@ -484,3 +484,34 @@ bool Cartridge::verify_rom_size() const noexcept {
                << " bytes), VERIFIED SUCCESSFULLY !\n";
     return true;
 }
+
+void Cartridge::write_rom(uint16_t address, uint8_t value) noexcept {
+    (void)address;
+    (void)value;
+}
+
+uint8_t Cartridge::read_rom(uint16_t address) const noexcept {
+    if (address < rom_data.size()) {
+        return rom_data[address];
+    }
+
+    return 0xFF;
+}
+
+void Cartridge::write_ram(uint16_t address, uint8_t value) noexcept {
+    uint16_t offset = address - 0xA000;
+    
+    if (offset < ram_data.size()) {
+        ram_data[offset] = value;
+    }
+}
+
+uint8_t Cartridge::read_ram(uint16_t address) const noexcept {
+    uint16_t offset = address - 0xA000;
+
+    if (offset < ram_data.size()) {
+        return ram_data[offset];
+    }
+
+    return 0xFF;
+}

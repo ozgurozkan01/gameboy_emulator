@@ -95,24 +95,31 @@ public:
     explicit Cartridge() = default;
 
     [[nodiscard]] bool load_rom(std::string rom_path) noexcept;
+
+    void write_rom(uint16_t address, uint8_t value) noexcept;
+    [[nodiscard]] uint8_t read_rom(uint16_t address) const noexcept;
+    
+    void write_ram(uint16_t address, uint8_t value) noexcept;
+    [[nodiscard]] uint8_t read_ram(uint16_t address) const noexcept;
 private:
     [[nodiscard]] bool verify_rom_size() const noexcept;
     
-    std::string_view cartridge_type_to_string() const noexcept;
-    std::string_view rom_to_string() const noexcept;
-    std::string_view ram_to_string() const noexcept;
-    std::string_view cgb_support_to_string() const noexcept;
-    std::string_view destination_code_to_string() const noexcept;
-    std::string_view support_sgb() const noexcept;
-    std::string_view header_checksum_valid() const noexcept;
-    std::string resolve_title();
-    std::string resolve_license_code();
-    std::string resolve_version_number();
+    [[nodiscard]] std::string_view cartridge_type_to_string() const noexcept;
+    [[nodiscard]] std::string_view rom_to_string() const noexcept;
+    [[nodiscard]] std::string_view ram_to_string() const noexcept;
+    [[nodiscard]] std::string_view cgb_support_to_string() const noexcept;
+    [[nodiscard]] std::string_view destination_code_to_string() const noexcept;
+    [[nodiscard]] std::string_view support_sgb() const noexcept;
+    [[nodiscard]] std::string_view header_checksum_valid() const noexcept;
+    [[nodiscard]] std::string resolve_title();
+    [[nodiscard]] std::string resolve_license_code();
+    [[nodiscard]] std::string resolve_version_number();
 
     void parse_header() noexcept;
     void print_header() noexcept;
 
     std::vector<uint8_t> rom_data = {};
+    std::vector<uint8_t> ram_data = {};
     
     RomSize rom_size{};
     RamSize ram_size{};
