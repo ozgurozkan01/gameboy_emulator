@@ -23,12 +23,6 @@ CPU::CPU(MMU &mmu, InterruptController &interrupt_controller, Timer &timer) noex
 }
 
 void CPU::execute_instructions() noexcept {
-    static uint64_t last_debug = 0;
-    if (total_cycle - last_debug >= 500000) {
-        last_debug = total_cycle;
-        std::cout << "  -> LDH offset: 0x" << std::hex << (int)mmu.read(pc + 1) << std::endl;
-    }
-
     if (is_halted) {
         timer.tick(4, mmu);
         update_clock_cycles(4);

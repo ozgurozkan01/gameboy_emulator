@@ -32,18 +32,18 @@ public:
         zero        = 0x80
     };
 
-    bool get_halt()  const noexcept { return is_halted; }
+    [[nodiscard]] bool get_halt()  const noexcept { return is_halted; }
     
-    uint8_t get_a()  const noexcept { return af.bytes.high; }
+    [[nodiscard]] uint8_t get_a()  const noexcept { return af.bytes.high; }
     uint8_t get_f()  const noexcept { return af.bytes.low; }
 
-    uint16_t get_pc() const noexcept { return pc; }
-    uint16_t get_sp() const noexcept { return sp; }
-    uint16_t get_bc() const noexcept { return bc.word; }
-    uint16_t get_de() const noexcept { return de.word; }
-    uint16_t get_hl() const noexcept { return hl.word; }
+    [[nodiscard]] uint16_t get_pc() const noexcept { return pc; }
+    [[nodiscard]] uint16_t get_sp() const noexcept { return sp; }
+    [[nodiscard]] uint16_t get_bc() const noexcept { return bc.word; }
+    [[nodiscard]] uint16_t get_de() const noexcept { return de.word; }
+    [[nodiscard]] uint16_t get_hl() const noexcept { return hl.word; }
 
-    uint64_t get_total_cycles() const noexcept { return total_cycle; }
+    [[nodiscard]] uint64_t get_total_cycles() const noexcept { return total_cycle; }
 
 private:
     void execute_cb_instructions() noexcept;
@@ -93,7 +93,7 @@ private:
     void ldh_write(uint8_t offset) noexcept;
 
     void push(const uint16_t address) noexcept;
-    uint16_t pop() noexcept;
+    [[nodiscard]] uint16_t pop() noexcept;
 
     void ret() noexcept;
     void ret_cc(bool condition) noexcept;
