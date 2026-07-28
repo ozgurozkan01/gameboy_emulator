@@ -1,5 +1,6 @@
 #include "../include/cartridge.h"
 #include <fstream>
+#include <filesystem>
 #include <unordered_map>
 
 static const std::unordered_map<std::string_view, std::string_view> new_licensee_map = {
@@ -220,26 +221,30 @@ static const std::unordered_map<uint8_t, std::string_view> old_licensee_map = {
     };
 
 bool Cartridge::load_rom(std::string path) noexcept{
-    std::ifstream file(path, std::ios::binary | std::ios::ate);
+    namespace fs = std::filesystem;
 
-    if (!file.is_open()) {
-        std::cerr << "[CARTRIDGE ERROR]: ROM file could not be opened!: " << path << std::endl;
+    if (!fs::exists(path)) {
+        std::cerr << "[CARTRIDGE ERROR]: File does not exist: " << path << std::endl;
         return false;
     }
 
-    size_t file_size = file.tellg();
+    size_t file_size = fs::file_size(path);
 
     if (file_size < 0x150) {
-        std::cerr << "[CARTRIDGE ERROR]: ROM size is too small to cover the Game Boy title header!\n";
+        std::cerr << "[CARTRIDGE ERROR]: ROM size too small!\n";
         return false;
     }
 
-    file.seekg(0, std::ios::beg);
+    std::ifstream rom(path, std::ios::binary);
+    
+    if (!rom.is_open()) {
+        std::cerr << "[CARTRIDGE ERROR]: ROM file could not be opened!\n";
+        return false;
+    }
 
-    rom_data.resize(static_cast<size_t>(file_size));
-
-    if (!file.read(reinterpret_cast<char*>(rom_data.data()), file_size)) {
-        std::cerr << "[CARTRIDGE ERROR]: ROM could not be read!" << std::endl;
+    rom_data.resize(file_size);
+    if (!rom.read(reinterpret_cast<char*>(rom_data.data()), file_size)) {
+        std::cerr << "[CARTRIDGE ERROR]: ROM could not be read!\n";
         return false;
     }
 
