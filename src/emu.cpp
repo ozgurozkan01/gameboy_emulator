@@ -1,9 +1,13 @@
+#include "../include/io.h"
 #include "../include/cpu.h"
 #include "../include/mmu.h"
 #include "../include/timer.h"
-#include "../debugger/disassembler.h"
-#include "../debugger/debugger.h"
+#include "../include/joypad.h"
+#include "../include/cartridge.h"
 #include "../include/interrupt_controller.h"
+
+#include "../debugger/debugger.h"
+#include "../debugger/disassembler.h"
 
 #include <iostream>
 #include <stdint.h>
@@ -20,15 +24,17 @@ int main(int argc, char* argv[]) {
     
     std::string rom_path = argv[1];
 
-    Timer timer;
-    InterruptController interrupt_controller;
+    Cartridge cartridge;
 
-    MMU mmu(interrupt_controller, timer);
-
-    if (!mmu.load_rom(rom_path)) {
+    if (!cartridge.load_rom(rom_path)) {
         return -1;
     }
-    
+
+    Timer timer;
+    Joypad joypad;
+    InterruptController interrupt_controller;
+    IO io(interrupt_controller, joypad, timer);
+    MMU mmu(interrupt_controller, cartridge, timer, io);
     CPU cpu(mmu, interrupt_controller, timer);
     Disassembler disassembler(mmu);
     Debugger debugger(cpu, mmu, timer, interrupt_controller, disassembler);
