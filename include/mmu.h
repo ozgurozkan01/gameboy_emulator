@@ -4,27 +4,31 @@
 #include <iostream>
 #include <stdint.h>
 #include <string>
+#include <array>
 
-constexpr uint32_t MEMORY_SIZE = 65536;
-
+class IO;
 class Timer;
+class Cartridge;
 class InterruptController;
 
 class MMU {
 public:
 
-    explicit MMU(InterruptController &interrupt_controller, Timer &timer) noexcept;
-
-    [[nodiscard]] bool load_rom(std::string rom_path) noexcept;
+    explicit MMU(InterruptController &interrupt_controller, Cartridge &cartridge, Timer &timer, IO &io) noexcept;
 
     void write(uint16_t address, uint8_t value) noexcept;
-    uint8_t read(uint16_t address) noexcept;
+    [[nodiscard]] uint8_t read(uint16_t address) noexcept;
 
 private:
-    uint8_t memory[MEMORY_SIZE] = {};
-    
-    InterruptController &interrupt_controller;
+    IO &io;
     Timer &timer;
+    Cartridge &cartridge;
+    InterruptController &interrupt_controller;
+
+    std::array<uint8_t, 0x2000> vram{};
+    std::array<uint8_t, 0x2000> wram{};
+    std::array<uint8_t, 0x7f>   hram{};
+    std::array<uint8_t, 0xa0>   oam{};
 };
 
 #endif
