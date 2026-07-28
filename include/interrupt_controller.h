@@ -22,10 +22,10 @@ public:
     [[nodiscard]] bool has_pending_interrupt() const noexcept;
     int acknowledge_interrupt() noexcept;
 
-    uint8_t read_ie() const noexcept;
+    [[nodiscard]] uint8_t read_ie() const noexcept;
     void write_ie(uint8_t val) noexcept;
 
-    uint8_t read_if() const noexcept;
+    [[nodiscard]] uint8_t read_if() const noexcept;
     void write_if(uint8_t val) noexcept;
 
     [[nodiscard]] bool get_ime() const noexcept;
