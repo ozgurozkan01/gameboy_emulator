@@ -396,10 +396,10 @@ std::string_view Cartridge::ram_to_string() const noexcept {
 
 std::string_view Cartridge::cgb_support_to_string() const noexcept {
     switch (cgb_flag) {
-        case CgbSupport::dmg_only:       return "DMG Only (Classic)";
         case CgbSupport::cgb_compatible: return "CGB Compatible (Backward Compatible)";
         case CgbSupport::cgb_only:       return "CGB Only (Just Color)";
-        default:                         return "Unknown CGB Support";
+        case CgbSupport::dmg_only:
+        default:                         return "DMG Only (Classic)";
     }
 }
 
