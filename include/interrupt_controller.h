@@ -16,7 +16,7 @@ class InterruptController {
 public:
     explicit InterruptController() noexcept;
 
-    uint8_t get_interrupt_vector(uint8_t interrupt_bit) noexcept;
+    uint8_t get_interrupt_vector(int interrupt_bit) noexcept;
 
     void request_interrupt(InterruptTypes type) noexcept;
     [[nodiscard]] bool has_pending_interrupt() const noexcept;

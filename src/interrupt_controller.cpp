@@ -1,5 +1,7 @@
 #include "../include/interrupt_controller.h"
 
+constexpr int NUM_INTERRUPTS = 5;
+
 InterruptController::InterruptController() noexcept :
     interrupt_enable(0x00),
     interrupt_flag(0xE1),
@@ -18,7 +20,7 @@ bool InterruptController::has_pending_interrupt() const noexcept {
 int InterruptController::acknowledge_interrupt() noexcept {
     uint8_t pending = interrupt_enable & interrupt_flag & 0x1F;
 
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < NUM_INTERRUPTS; ++i) {
         if (pending & (1 << i)) {
             interrupt_flag &= ~(1 << i);
             return i;
@@ -28,7 +30,7 @@ int InterruptController::acknowledge_interrupt() noexcept {
     return -1;
 }
 
-uint8_t InterruptController::get_interrupt_vector(uint8_t interrupt_bit) noexcept {
+uint8_t InterruptController::get_interrupt_vector(int interrupt_bit) noexcept {
     switch (interrupt_bit)
     {
         case 0: return 0x40; // VBlank
