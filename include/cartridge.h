@@ -101,6 +101,8 @@ public:
     
     void write_ram(uint16_t address, uint8_t value) noexcept;
     [[nodiscard]] uint8_t read_ram(uint16_t address) const noexcept;
+
+    [[nodiscard]] std::string get_title() const noexcept; 
 private:
     [[nodiscard]] bool verify_rom_size() const noexcept;
     
@@ -130,6 +132,8 @@ private:
     uint8_t sgb_flag{};
     uint8_t version_number{};
     uint8_t header_checksum{};
+
+    std::string title;
 };
 
 #endif

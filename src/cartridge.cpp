@@ -297,8 +297,6 @@ std::string Cartridge::resolve_title() {
     // Classic GameBoy (DMG)                    => 0x0134 - 0x0143 (16)
     // GameBoy Color (CGB)                      => 0x0134 - 0x0142 (15)
     // New License and Manufacturer Code Period => 0x0134 - 0x013E (11)
-
-    std::string title;
     title.reserve(16);
 
     for (size_t i = 0; i < 16; i++) {
@@ -515,3 +513,7 @@ uint8_t Cartridge::read_ram(uint16_t address) const noexcept {
 
     return 0xFF;
 }
+
+std::string Cartridge::get_title() const noexcept {
+    return title;
+} 
