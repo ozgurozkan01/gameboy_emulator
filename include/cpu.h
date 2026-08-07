@@ -15,13 +15,14 @@ typedef union {
 } RegisterPair;
 
 class MMU;
+class PPU;
 class Timer;
 class InterruptController;
 
 class CPU {
 public:
 
-    explicit CPU(MMU &mmu, InterruptController &interrupt_controller, Timer &timer) noexcept;
+    explicit CPU(MMU &mmu, PPU &ppu, InterruptController &interrupt_controller, Timer &timer) noexcept;
 
     void execute_instructions() noexcept;
 

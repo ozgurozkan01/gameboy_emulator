@@ -4,7 +4,7 @@
 #include "../include/interrupt_controller.h"
 #include <iomanip>
 
-CPU::CPU(MMU &mmu, InterruptController &interrupt_controller, Timer &timer) noexcept :
+CPU::CPU(MMU &mmu, PPU &ppu, InterruptController &interrupt_controller, Timer &timer) noexcept :
     mmu(mmu),
     timer(timer),
     interrupt_controller(interrupt_controller)
