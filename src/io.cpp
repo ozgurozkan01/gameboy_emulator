@@ -1,9 +1,11 @@
 #include "../include/io.h"
+#include "../include/ppu.h"
 #include "../include/timer.h"
 #include "../include/joypad.h"
 #include "../include/interrupt_controller.h"
 
-IO::IO(InterruptController &interrupt_controller, Joypad &joypad, Timer &timer) noexcept :
+IO::IO(InterruptController &interrupt_controller, Joypad &joypad, Timer &timer, PPU &ppu) noexcept :
+    ppu(ppu),
     timer(timer),
     joypad(joypad),
     interrupt_controller(interrupt_controller)
@@ -46,8 +48,7 @@ uint8_t IO::read(uint16_t address) const noexcept {
     }
 
     else if (address >= 0xFF40 && address <= 0xFF4B) {
-        // LCD Control, Status, Position, Scrolling, and Palettes
-        return 0xff;
+        return ppu.read(address);
     }
     
     return 0xff;
@@ -100,7 +101,7 @@ void IO::write(uint16_t address, uint8_t value) noexcept {
     }
 
     else if (address >= 0xFF40 && address <= 0xFF4B) {
-        // LCD Control, Status, Position, Scrolling, and Palettes
+        ppu.write(address, value);
     }
 }
 
