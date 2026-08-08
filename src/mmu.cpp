@@ -1,12 +1,14 @@
 #include "../include/mmu.h"
+#include "../include/ppu.h"
 #include "../include/io.h"
 #include "../include/timer.h"
 #include "../include/cartridge.h"
 #include "../include/interrupt_controller.h"
 #include <fstream>
 
-MMU::MMU(InterruptController &interrupt_controller, Cartridge &cartridge, Timer &timer, IO &io) noexcept :
+MMU::MMU(InterruptController &interrupt_controller, Cartridge &cartridge, Timer &timer, PPU &ppu, IO &io) noexcept :
     io(io),
+    ppu(ppu),
     timer(timer),
     cartridge(cartridge),
     interrupt_controller(interrupt_controller)
@@ -21,7 +23,7 @@ void MMU::write(uint16_t address, uint8_t value) noexcept {
     }
     
     if (address < 0xA000) {
-        vram[address - 0x8000] = value;
+        ppu.write_vram(address - 0x8000, value);
         return;
     }
     
@@ -41,7 +43,7 @@ void MMU::write(uint16_t address, uint8_t value) noexcept {
     }
 
     if (address < 0xFEA0) {
-        oam[address - 0xFE00] = value;
+        ppu.write_oam(address - 0xFE00, value);
         return;
     }
 
@@ -74,7 +76,7 @@ uint8_t MMU::read(uint16_t address) noexcept {
     }
     
     if (address < 0xA000) {
-        return vram[address - 0x8000];
+        return ppu.read_vram(address - 0x8000);
     }
     
     if (address < 0xC000) {
@@ -90,7 +92,7 @@ uint8_t MMU::read(uint16_t address) noexcept {
     }
 
     if (address < 0xFEA0) {
-        return  oam[address - 0xFE00];
+        return  ppu.read_oam(address - 0xFE00);
     }
 
     if (address < 0xFF00) {
