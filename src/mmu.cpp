@@ -16,6 +16,7 @@ MMU::MMU(InterruptController &interrupt_controller, Cartridge &cartridge, Timer 
 
 void MMU::write(uint16_t address, uint8_t value) noexcept {
     timer.tick(4, *this);
+    ppu.tick(4);
 
     if (address < 0x8000) {
         cartridge.write_rom(address, value);
@@ -70,6 +71,7 @@ void MMU::write(uint16_t address, uint8_t value) noexcept {
 
 uint8_t MMU::read(uint16_t address) noexcept {
     timer.tick(4, *this);
+    ppu.tick(4);
     
     if (address < 0x8000) {
         return cartridge.read_rom(address);
