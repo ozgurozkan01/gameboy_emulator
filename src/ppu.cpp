@@ -1,42 +1,128 @@
 #include "../include/ppu.h"
+#include "../include/interrupt_controller.h"
 
-PPU::PPU() noexcept : 
+/*
+    THIS SECTION IS HARD TO UNDERSTAND
+    BECAUSE OF THAT I TOOK SOME NOTES CLARIFYING CODES
+*/
+
+PPU::PPU(InterruptController &interrupt_controller) noexcept : 
+    interrupt_controller(interrupt_controller),
+
     lcd_control(0x91),
-    total_cycle(0) 
+    lcd_status(0x85),
+    lyc(0x00),
+    ly(0x00),
+    scx(0x00),
+    scy(0x00),
+    cycle_count(0),
+
+    is_frame_ready(false)
 {}
 
 void PPU::tick(uint8_t cycle) noexcept {
-    total_cycle += cycle;    
+
+    /*
+        If LCD Control.7 disabled, then hardware in the gameboy cuts the signal (clock)
+        reaches to the LCD hardware itself. Because clocks tells the hardware "Trade Now!".
+        
+        This happens, because CPU and PPU cannot operate on the VRAM at the same time.
+        When PPU reads something from VRAM, CPU cannot write any data to it. CPU can just
+        write data to the VRAM at limited time that PPU rests.
+    */
+    if (!is_lcd_enabled())
+    {
+        return;
+    }
+
+    // 1 dot = 1 T-cycle
+    cycle_count += cycle;
+    uint16_t mode_cycle = resolve_cycle_count_by_mode(); 
+
+    if (cycle_count >= mode_cycle)  {
+        cycle_count -= mode_cycle;
+
+        // OAM SCAN - MODE 2
+        if (ppu_mode == Modes::oam_scan) {
+            set_ppu_mode(Modes::drawing_pixels);
+        }
+
+        // V-Blank - MODE 1
+        else if (ppu_mode == Modes::vertical_blank) {
+            ly++;
+            coincidence_check();
+
+            if (ly >= 154)  {
+                ly = 0;
+                set_ppu_mode(Modes::oam_scan);
+            }
+        }
+
+        // H-Blank - MODE 0
+        else if (ppu_mode == Modes::horizontal_blank) {
+            ly++;
+            coincidence_check();
+            
+            if (ly == RESOLUTION_HEIGHT) {
+                set_ppu_mode(Modes::vertical_blank);
+            }
+            else {
+                set_ppu_mode(Modes::oam_scan);
+            }
+        }
+        
+        // DRAW PIXEL - MODE 3
+        else if (ppu_mode == Modes::drawing_pixels) {
+            render_scanline(ly);
+            set_ppu_mode(Modes::horizontal_blank);
+        }
+    }
+}
+
+void PPU::render_scanline(uint8_t screen_y) noexcept {
+    uint8_t tile_row = screen_y / TILE_LENGHT;  // which of the 144 row on the screen
+    uint8_t pixel_row_in_tile = screen_y % TILE_LENGHT; // which row of the 8x8 tile
+
+    for (size_t col = 0; col < RESOLUTION_WIDTH / TILE_LENGHT; col++)
+    {
+        uint8_t pixels[8][8];
+        fetch_tile_pixels(false, tile_row, col, pixels);
+
+        for (size_t tile_col = 0; tile_col < TILE_LENGHT; tile_col++)
+        {
+            framebuffer[screen_y * RESOLUTION_WIDTH + (col * TILE_LENGHT + tile_col)] = pixels[pixel_row_in_tile][tile_col];
+        }
+    }
 }
 
 void PPU::write(uint16_t address, uint8_t value) noexcept {
-    if (address == 0xFF40) { lcd_control = value; }
-    if (address == 0xFF41) { }
-    if (address == 0xFF42) { }
-    if (address == 0xFF43) { }
-    if (address == 0xFF44) { }
-    if (address == 0xFF45) { }
-    if (address == 0xFF46) { }
-    if (address == 0xFF47) { }
-    if (address == 0xFF48) { }
-    if (address == 0xFF49) { }
-    if (address == 0xFF4A) { }
-    if (address == 0xFF4B) { }
+    if (address == 0xFF40) { update_lcd_enabled(value & 0x80);  lcd_control = value; }
+    if (address == 0xFF41) { lcd_status = (lcd_status & 0x07) | (value & 0xF8); } // The CPU cannot write to the first 3 bits of the STAT register, so we protect them.
+    if (address == 0xFF42) { scy = value; }
+    if (address == 0xFF43) { scx = value; }
+    if (address == 0xFF44) { /* LY IS READ ONLY */ }
+    if (address == 0xFF45) { lyc = value; coincidence_check(); }
+    if (address == 0xFF46) { /* DMA */ }
+    if (address == 0xFF47) { bgp = value; }
+    if (address == 0xFF48) { obp0 = value; }
+    if (address == 0xFF49) { obp1 = value; }
+    if (address == 0xFF4A) { wy = value; }
+    if (address == 0xFF4B) { wx = value; }
 }
 
 uint8_t PPU::read(uint16_t address) const noexcept {
     if (address == 0xFF40) { return lcd_control; }
-    if (address == 0xFF41) { return 0xFF; }
-    if (address == 0xFF42) { return 0xFF; }
-    if (address == 0xFF43) { return 0xFF; }
-    if (address == 0xFF44) { return 0xFF; }
-    if (address == 0xFF45) { return 0xFF; }
+    if (address == 0xFF41) { return lcd_status | 0x80; } // The STAT.7 is not used; therefore, we follow the rule that it must be set to 1 on every read.
+    if (address == 0xFF42) { return scy; }
+    if (address == 0xFF43) { return scx; }
+    if (address == 0xFF44) { return ly; }
+    if (address == 0xFF45) { return lyc; }
     if (address == 0xFF46) { return 0xFF; }
-    if (address == 0xFF47) { return 0xFF; }
-    if (address == 0xFF48) { return 0xFF; }
-    if (address == 0xFF49) { return 0xFF; }
-    if (address == 0xFF4A) { return 0xFF; }
-    if (address == 0xFF4B) { return 0xFF; }
+    if (address == 0xFF47) { return bgp; }
+    if (address == 0xFF48) { return obp0; }
+    if (address == 0xFF49) { return obp1; }
+    if (address == 0xFF4A) { return wy; }
+    if (address == 0xFF4B) { return wx; }
 
     return 0xFF;
 }
@@ -166,4 +252,125 @@ uint16_t PPU::resolve_tile_map_address(bool is_window, int row, int col) const n
     uint16_t map_start_address = is_second_map ? 0x9C00 : 0x9800;
 
     return (map_start_address + row * 32 + col) - 0x8000;
+}
+
+uint16_t PPU::resolve_cycle_count_by_mode() const noexcept {
+
+    /*
+        On the Game Boy, drawing each line takes a total of 456 cycles, and this process goes through three stages in sequence:
+        
+        OAM Scan        (80 Cycles)         : The stage of locating and preparing the characters/objects (sprites) to be drawn on the line.
+        Drawing Pixels  (172-289 cycles)    : The stage of rendering (drawing) the prepared pixels onto the screen.
+        H-Blank         (84-204 cycles)     : A brief pause after the current line has been drawn, before moving on to the next line.
+        
+        
+        V-Blank 
+    */
+    switch (ppu_mode)
+    {
+        case Modes::horizontal_blank: return 204;
+        case Modes::vertical_blank:   return 456;
+        case Modes::oam_scan:         return 80;
+        case Modes::drawing_pixels:   return 172;
+        default:                      return 0;
+    }
+}
+
+void PPU::set_ppu_mode(Modes mode) noexcept {
+
+    // Bits 0-1 - Mode Flag (Mode 0-3) (Read Only)
+    ppu_mode = mode;
+    lcd_status = (lcd_status & 0xFC) | static_cast<uint8_t>(mode);
+
+    // When the PPU enters a new mode, the interrupt alarms for that mode are triggered !!
+    switch (ppu_mode)
+    {
+        case Modes::vertical_blank:
+            // This mode is entered once all lines on the screen have been drawn. 
+            // I use `set_frame_ready(true)` to notify the UI (I chose SDL2) that the screen has been fully drawn and is ready to be displayed.
+            set_frame_ready(true);
+            interrupt_controller.request_interrupt(InterruptTypes::v_blank);
+            
+            /*
+                From Pandocs
+                -> Bit 4 - Mode 1 V-Blank STAT Interrupt source (1=Enable)
+            */
+            if (lcd_status & 0x10) {
+                interrupt_controller.request_interrupt(InterruptTypes::lcd);
+            }
+            break;
+        case Modes::horizontal_blank: 
+            if (lcd_status & 0x08) {
+                interrupt_controller.request_interrupt(InterruptTypes::lcd);
+            }
+
+            break;
+        case Modes::oam_scan:         
+            if (lcd_status & 0x20) {
+                interrupt_controller.request_interrupt(InterruptTypes::lcd);
+            }            
+            
+            break;
+        default: break;
+    }
+}
+
+void PPU::coincidence_check() noexcept {
+    /*
+        From Pandocs
+        -> The gameboy permanently compares the value of the LYC and LY registers. When both values are identical, the coincident bit in the STAT register becomes set...
+
+        From Wiki
+        -> This bit [coincidence flag] is updated by the PPU whenever a new scanline is started or the contents of the LYC register change.
+        -> One very popular reason is to indicate to the user when the video hardware is about to redraw a given LCD line. 
+           This can be useful for dynamically controlling the SCX/SCY registers to perform special video effects.
+    */
+    if (ly == lyc)
+    {
+        lcd_status |= 0x04;
+        
+        /*
+            From Pandocs
+            -> Bit 6 - LYC=LY STAT Interrupt source (1=Enable) (Read/Write)
+        */
+        if (lcd_status & 0x40) {
+            interrupt_controller.request_interrupt(InterruptTypes::lcd);
+        }
+        
+        return;
+    }
+
+    lcd_status &= ~0x04;
+}
+
+bool PPU::is_ready_to_render() const noexcept {
+    return is_frame_ready;
+}
+
+void PPU::set_frame_ready(bool ready) noexcept {
+    is_frame_ready = ready;
+}
+
+bool PPU::is_lcd_enabled() const noexcept {
+    return lcd_control & 0x80;
+}
+
+void PPU::update_lcd_enabled(bool will_be_enabled) noexcept {
+    /*
+        From Pandocs 
+        -> When the LCD is disabled, LY is forcibly set to 0, and since it’s read-only, the value never changes.
+        -> Bits 0-2 return '0' when the LCD is off.
+
+        From Wiki
+        -> reset STAT.2 bit because if LY resets to 0, then never should be checked LY==LYC state.
+        -> Reset PPU internal cycle counter (cycle_count = 0) so that when the LCD is turned back on, 
+           scanline 0 starts exactly from the beginning (dot 0) of Mode 2, avoiding any timing misalignment in the first frame
+    */
+    if (is_lcd_enabled() && !will_be_enabled)
+    {
+        ly = 0;
+        cycle_count = 0;
+        set_ppu_mode(Modes::horizontal_blank);
+        lcd_status = (lcd_status & 0xFB);
+    }
 }
