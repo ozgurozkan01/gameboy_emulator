@@ -136,6 +136,7 @@ private:
     uint16_t pc;
 
     MMU &mmu;
+    PPU &ppu;
     Timer &timer;
     InterruptController &interrupt_controller;
     

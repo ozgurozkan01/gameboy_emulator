@@ -1,4 +1,5 @@
 #include "../include/cpu.h"
+#include "../include/ppu.h"
 #include "../include/mmu.h"
 #include "../include/timer.h"
 #include "../include/interrupt_controller.h"
@@ -6,6 +7,7 @@
 
 CPU::CPU(MMU &mmu, PPU &ppu, InterruptController &interrupt_controller, Timer &timer) noexcept :
     mmu(mmu),
+    ppu(ppu),
     timer(timer),
     interrupt_controller(interrupt_controller)
 {
@@ -25,6 +27,7 @@ CPU::CPU(MMU &mmu, PPU &ppu, InterruptController &interrupt_controller, Timer &t
 void CPU::execute_instructions() noexcept {
     if (is_halted) {
         timer.tick(4, mmu);
+        ppu.tick(4);
         update_clock_cycles(4);
 
         if (interrupt_controller.has_pending_interrupt()) {
@@ -1902,6 +1905,7 @@ void CPU::update_clock_cycles(uint8_t cycle) noexcept {
 
 void CPU::tick_internal() noexcept {
     timer.tick(4, mmu);
+    ppu.tick(4);
     update_clock_cycles(4);
 }
 
