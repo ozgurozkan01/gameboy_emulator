@@ -22,6 +22,15 @@
 
 #define DEBUGGER_MODE false
 
+namespace GBColors {
+    inline constexpr SDL_Color WHITE      = {255, 255, 255, 255};
+    inline constexpr SDL_Color LIGHT_GRAY = {170, 170, 170, 255};
+    inline constexpr SDL_Color DARK_GRAY  = {85, 85, 85, 255};
+    inline constexpr SDL_Color BLACK      = {0, 0, 0, 255};
+
+    inline constexpr SDL_Color PALETTE[4] = { WHITE, LIGHT_GRAY, DARK_GRAY, BLACK };
+}
+
 class Gameboy {
 public:
     explicit Gameboy(const std::string& rom_path) noexcept;
@@ -30,6 +39,9 @@ public:
 
     void init_screen() noexcept;
 private:
+    void poll_event() noexcept;
+    void render_frame() noexcept;
+
     const uint16_t WINDOW_HEIGHT; 
     const uint16_t WINDOW_WIDTH;
 
