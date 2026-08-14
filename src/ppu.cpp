@@ -80,26 +80,28 @@ void PPU::tick(uint8_t cycle) noexcept {
 }
 
 void PPU::render_scanline(uint8_t screen_y) noexcept {
-    uint8_t tile_row = screen_y / TILE_LENGHT;  // which of the 144 row on the screen
-    uint8_t pixel_row_in_tile = screen_y % TILE_LENGHT; // which row of the 8x8 tile
+    uint8_t bg_tile_map_y     = screen_y + scy;
+    uint8_t tile_row          = bg_tile_map_y / TILE_LENGHT;
+    uint8_t pixel_row_in_tile = bg_tile_map_y % TILE_LENGHT;
 
-    for (size_t col = 0; col < RESOLUTION_WIDTH / TILE_LENGHT; col++)
+    for (size_t screen_x = 0; screen_x < RESOLUTION_WIDTH; screen_x++)
     {
-        uint8_t pixels[8][8];
-        fetch_tile_pixels(false, tile_row, col, pixels);
+        uint8_t bg_tile_map_x     = screen_x + scx;
+        uint8_t tile_col          = bg_tile_map_x / TILE_LENGHT;
+        uint8_t pixel_col_in_tile = bg_tile_map_x % TILE_LENGHT;
 
-        for (size_t tile_col = 0; tile_col < TILE_LENGHT; tile_col++)
-        {
-            framebuffer[screen_y * RESOLUTION_WIDTH + (col * TILE_LENGHT + tile_col)] = pixels[pixel_row_in_tile][tile_col];
-        }
+        uint8_t pixels[8][8];
+        fetch_tile_pixels(false, tile_row, tile_col, pixels);
+
+        framebuffer[screen_y * RESOLUTION_WIDTH + screen_x] = pixels[pixel_row_in_tile][pixel_col_in_tile];
     }
 }
 
 void PPU::write(uint16_t address, uint8_t value) noexcept {
     if (address == 0xFF40) { update_lcd_enabled(value & 0x80);  lcd_control = value; }
     if (address == 0xFF41) { lcd_status = (lcd_status & 0x07) | (value & 0xF8); } // The CPU cannot write to the first 3 bits of the STAT register, so we protect them.
-    if (address == 0xFF42) { scy = value; }
-    if (address == 0xFF43) { scx = value; }
+    if (address == 0xFF42) { scy = value; std::cout << "Entered SCY\n"; }
+    if (address == 0xFF43) { scx = value; std::cout << "Entered SCX\n"; }
     if (address == 0xFF44) { /* LY IS READ ONLY */ }
     if (address == 0xFF45) { lyc = value; coincidence_check(); }
     if (address == 0xFF46) { /* DMA */ }
