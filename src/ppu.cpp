@@ -18,6 +18,7 @@ PPU::PPU(InterruptController &interrupt_controller) noexcept :
     scx(0x00),
     scy(0x00),
     cycle_count(0),
+    window_line(0),
 
     is_frame_ready(false)
 {}
@@ -88,6 +89,39 @@ void PPU::render_scanline(uint8_t screen_y) noexcept {
         return;
     }
 
+    render_background_line(screen_y);
+    render_window_line(screen_y);
+}
+
+void PPU::render_window_line(uint8_t screen_y) noexcept {
+    bool window_visible = is_window_enabled() && (wy <= screen_y);
+
+    if (!window_visible) {
+        return;
+    }
+
+    int window_start_x = static_cast<int>(wx) - 7;
+
+    uint8_t tile_row          = window_line / TILE_LENGHT;
+    uint8_t pixel_row_in_tile = window_line % TILE_LENGHT;
+
+    for (int screen_x = window_start_x; screen_x < static_cast<int>(RESOLUTION_WIDTH); screen_x++) {
+        if (screen_x < 0) continue;
+
+        int window_x = screen_x - window_start_x;
+        uint8_t tile_col          = window_x / TILE_LENGHT;
+        uint8_t pixel_col_in_tile = window_x % TILE_LENGHT;
+
+        uint8_t pixels[8][8];
+        fetch_tile_pixels(true, tile_row, tile_col, pixels);
+
+        framebuffer[screen_y * RESOLUTION_WIDTH + screen_x] = pixels[pixel_row_in_tile][pixel_col_in_tile];
+    }
+
+    window_line++;
+}
+
+void PPU::render_background_line(uint8_t screen_y) noexcept {
     uint8_t bg_tile_map_y     = screen_y + scy;
     uint8_t tile_row          = bg_tile_map_y / TILE_LENGHT;
     uint8_t pixel_row_in_tile = bg_tile_map_y % TILE_LENGHT;
@@ -115,11 +149,12 @@ void PPU::render_scanline(uint8_t screen_y) noexcept {
     }
 }
 
+
 void PPU::write(uint16_t address, uint8_t value) noexcept {
     if (address == 0xFF40) { update_lcd_enabled(value & 0x80);  lcd_control = value; }
     if (address == 0xFF41) { lcd_status = (lcd_status & 0x07) | (value & 0xF8); } // The CPU cannot write to the first 3 bits of the STAT register, so we protect them.
-    if (address == 0xFF42) { scy = value; std::cout << "Entered SCY\n"; }
-    if (address == 0xFF43) { scx = value; std::cout << "Entered SCX\n"; }
+    if (address == 0xFF42) { scy = value; }
+    if (address == 0xFF43) { scx = value; }
     if (address == 0xFF44) { /* LY IS READ ONLY */ }
     if (address == 0xFF45) { lyc = value; coincidence_check(); }
     if (address == 0xFF46) { /* DMA */ }
@@ -377,6 +412,10 @@ bool PPU::is_lcd_enabled() const noexcept {
 
 bool PPU::is_bg_window_enabled() const noexcept {
     return lcd_control & 0x01;
+}
+
+bool PPU::is_window_enabled() const noexcept {
+    return lcd_control & 0x20;
 }
 
 void PPU::update_lcd_enabled(bool will_be_enabled) noexcept {

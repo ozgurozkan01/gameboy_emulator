@@ -21,7 +21,10 @@ public:
     [[nodiscard]] uint8_t read_oam(uint16_t address) const noexcept;
 
     [[nodiscard]] uint8_t read_framebuffer(uint8_t row, uint8_t col) const noexcept;
+    
     void render_scanline(uint8_t screen_y) noexcept;
+    void render_background_line(uint8_t screen_y) noexcept;
+    void render_window_line(uint8_t screen_y) noexcept;
 
     static constexpr uint8_t RESOLUTION_WIDTH  = 160;
     static constexpr uint8_t RESOLUTION_HEIGHT = 144;
@@ -40,6 +43,7 @@ public:
 
     [[nodiscard]] bool is_lcd_enabled() const noexcept;
     [[nodiscard]] bool is_bg_window_enabled() const noexcept;
+    [[nodiscard]] bool is_window_enabled() const noexcept;
 
     void decode_tile(uint16_t address, uint8_t tile_pixels[8][8]) const noexcept;
     void fetch_tile_pixels(bool is_window, int row, int col, uint8_t out_pixels[8][8]) const noexcept;
@@ -62,6 +66,7 @@ public:
     uint8_t obp1;
     uint8_t wy;
     uint8_t wx;
+    uint8_t window_line;
 
     bool is_frame_ready;
     int cycle_count;
