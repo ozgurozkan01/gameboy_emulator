@@ -82,6 +82,12 @@ void PPU::tick(uint8_t cycle) noexcept {
 }
 
 void PPU::render_scanline(uint8_t screen_y) noexcept {
+    if (!is_bg_window_enabled()) {
+        // When the display is disabled the screen is blank, which on DMG is displayed as a white “whiter” than color #0.
+        std::fill_n(&framebuffer[screen_y * RESOLUTION_WIDTH], RESOLUTION_WIDTH, 0);
+        return;
+    }
+
     uint8_t bg_tile_map_y     = screen_y + scy;
     uint8_t tile_row          = bg_tile_map_y / TILE_LENGHT;
     uint8_t pixel_row_in_tile = bg_tile_map_y % TILE_LENGHT;
@@ -367,6 +373,10 @@ void PPU::set_frame_ready(bool ready) noexcept {
 
 bool PPU::is_lcd_enabled() const noexcept {
     return lcd_control & 0x80;
+}
+
+bool PPU::is_bg_window_enabled() const noexcept {
+    return lcd_control & 0x01;
 }
 
 void PPU::update_lcd_enabled(bool will_be_enabled) noexcept {

@@ -39,6 +39,7 @@ public:
     }ppu_mode{Modes::oam_scan};
 
     [[nodiscard]] bool is_lcd_enabled() const noexcept;
+    [[nodiscard]] bool is_bg_window_enabled() const noexcept;
 
     void decode_tile(uint16_t address, uint8_t tile_pixels[8][8]) const noexcept;
     void fetch_tile_pixels(bool is_window, int row, int col, uint8_t out_pixels[8][8]) const noexcept;
