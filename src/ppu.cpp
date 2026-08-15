@@ -1,6 +1,8 @@
 #include "../include/ppu.h"
 #include "../include/interrupt_controller.h"
 
+#include <algorithm>
+
 /*
     THIS SECTION IS HARD TO UNDERSTAND
     BECAUSE OF THAT I TOOK SOME NOTES CLARIFYING CODES
@@ -84,16 +86,26 @@ void PPU::render_scanline(uint8_t screen_y) noexcept {
     uint8_t tile_row          = bg_tile_map_y / TILE_LENGHT;
     uint8_t pixel_row_in_tile = bg_tile_map_y % TILE_LENGHT;
 
-    for (size_t screen_x = 0; screen_x < RESOLUTION_WIDTH; screen_x++)
+    uint8_t scx_tile_offset  = scx / TILE_LENGHT;
+    uint8_t scx_pixel_offset = scx % TILE_LENGHT;
+
+    for (size_t col = 0; col <= RESOLUTION_WIDTH / TILE_LENGHT; col++)
     {
-        uint8_t bg_tile_map_x     = screen_x + scx;
-        uint8_t tile_col          = bg_tile_map_x / TILE_LENGHT;
-        uint8_t pixel_col_in_tile = bg_tile_map_x % TILE_LENGHT;
+        uint8_t tile_col = (scx_tile_offset + col) % 32;
 
         uint8_t pixels[8][8];
         fetch_tile_pixels(false, tile_row, tile_col, pixels);
 
-        framebuffer[screen_y * RESOLUTION_WIDTH + screen_x] = pixels[pixel_row_in_tile][pixel_col_in_tile];
+        for (size_t x = 0; x < TILE_LENGHT; x++)
+        {
+            int target_x = static_cast<int>(col * TILE_LENGHT + x) - scx_pixel_offset;
+
+            if (target_x < 0 || target_x >= static_cast<int>(RESOLUTION_WIDTH)) {
+                continue;
+            }
+
+            framebuffer[screen_y * RESOLUTION_WIDTH + target_x] = pixels[pixel_row_in_tile][x];
+        }
     }
 }
 
