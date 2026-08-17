@@ -143,16 +143,12 @@ void PPU::render_scanline(uint8_t screen_y) noexcept {
 }
 
 void PPU::render_window_line(uint8_t screen_y) noexcept {
-    bool window_visible = is_window_enabled() && (wy <= screen_y);
+    bool window_visible = is_window_enabled() && (wy <= screen_y) && (wx < 167);
 
     if (!window_visible) {
         return;
     }
 
-    if (screen_y >= 130) {
-        printf("Window drawing at screen_y=%d, WX=%d, WY=%d, window_line=%d\n", screen_y, wx, wy, window_line);
-    }
-    
     int window_start_x = static_cast<int>(wx) - 7;
 
     uint8_t tile_row          = window_line / TILE_LENGHT;
