@@ -42,11 +42,6 @@ uint8_t IO::read(uint16_t address) const noexcept {
         return 0xff;
     }
 
-    else if (address == 0xFF46) {
-        // OAM DMA Transfer
-        return 0xff;
-    }
-
     else if (address >= 0xFF40 && address <= 0xFF4B) {
         return ppu.read(address);
     }
@@ -57,7 +52,6 @@ uint8_t IO::read(uint16_t address) const noexcept {
 void IO::write(uint16_t address, uint8_t value) noexcept {
     if (address == 0xFF00) {
         joypad.write(value);
-        std::cout << "Joypad Write Ran\n"; 
     }
 
     else if (address == 0xFF01) {
@@ -94,10 +88,6 @@ void IO::write(uint16_t address, uint8_t value) noexcept {
 
     else if (address >= 0xFF30 && address <= 0xFF3F) {
         // Wave Pattern
-    }
-
-    else if (address == 0xFF46) {
-        // OAM DMA Transfer
     }
 
     else if (address >= 0xFF40 && address <= 0xFF4B) {
