@@ -23,6 +23,52 @@ PPU::PPU(InterruptController &interrupt_controller) noexcept :
     is_frame_ready(false)
 {}
 
+void PPU::write(uint16_t address, uint8_t value) noexcept {
+    if (address == 0xFF40) { update_lcd_enabled(value & 0x80);  lcd_control = value; }
+    if (address == 0xFF41) { lcd_status = (lcd_status & 0x07) | (value & 0xF8); } // The CPU cannot write to the first 3 bits of the STAT register, so we protect them.
+    if (address == 0xFF42) { scy = value; }
+    if (address == 0xFF43) { scx = value; }
+    if (address == 0xFF44) { /* LY IS READ ONLY */ }
+    if (address == 0xFF45) { lyc = value; coincidence_check(); }
+    if (address == 0xFF47) { bgp = value; }
+    if (address == 0xFF48) { obp0 = value; }
+    if (address == 0xFF49) { obp1 = value; }
+    if (address == 0xFF4A) { wy = value; }
+    if (address == 0xFF4B) { wx = value; }
+}
+
+uint8_t PPU::read(uint16_t address) const noexcept {
+    if (address == 0xFF40) { return lcd_control; }
+    if (address == 0xFF41) { return lcd_status | 0x80; } // The STAT.7 is not used; therefore, we follow the rule that it must be set to 1 on every read.
+    if (address == 0xFF42) { return scy; }
+    if (address == 0xFF43) { return scx; }
+    if (address == 0xFF44) { return ly; }
+    if (address == 0xFF45) { return lyc; }
+    if (address == 0xFF47) { return bgp; }
+    if (address == 0xFF48) { return obp0; }
+    if (address == 0xFF49) { return obp1; }
+    if (address == 0xFF4A) { return wy; }
+    if (address == 0xFF4B) { return wx; }
+
+    return 0xFF;
+}
+
+void PPU::write_vram(uint16_t address, uint8_t value) noexcept {
+    vram[address] = value;
+}
+
+uint8_t PPU::read_vram(uint16_t address) const noexcept {
+    return vram[address];
+}
+
+void PPU::write_oam(uint16_t address, uint8_t value) noexcept {
+    oam[address] = value;
+}
+
+uint8_t PPU::read_oam(uint16_t address) const noexcept {
+    return oam[address];
+}
+
 void PPU::tick(uint8_t cycle) noexcept {
 
     /*
@@ -91,6 +137,9 @@ void PPU::render_scanline(uint8_t screen_y) noexcept {
 
     render_background_line(screen_y);
     render_window_line(screen_y);
+    if (is_obj_enabled()) {
+        render_sprite_line(screen_y);
+    }
 }
 
 void PPU::render_window_line(uint8_t screen_y) noexcept {
@@ -100,6 +149,10 @@ void PPU::render_window_line(uint8_t screen_y) noexcept {
         return;
     }
 
+    if (screen_y >= 130) {
+        printf("Window drawing at screen_y=%d, WX=%d, WY=%d, window_line=%d\n", screen_y, wx, wy, window_line);
+    }
+    
     int window_start_x = static_cast<int>(wx) - 7;
 
     uint8_t tile_row          = window_line / TILE_LENGHT;
@@ -144,58 +197,20 @@ void PPU::render_background_line(uint8_t screen_y) noexcept {
                 continue;
             }
 
-            framebuffer[screen_y * RESOLUTION_WIDTH + target_x] = pixels[pixel_row_in_tile][x];
+            framebuffer[screen_y * RESOLUTION_WIDTH + target_x] = apply_palette(pixels[pixel_row_in_tile][x], bgp);
         }
     }
 }
 
+void PPU::render_sprite_line(uint8_t screen_y) noexcept {
+    Sprite visible_sprites[10];
+    uint8_t count = find_visible_sprites(screen_y, visible_sprites);
 
-void PPU::write(uint16_t address, uint8_t value) noexcept {
-    if (address == 0xFF40) { update_lcd_enabled(value & 0x80);  lcd_control = value; }
-    if (address == 0xFF41) { lcd_status = (lcd_status & 0x07) | (value & 0xF8); } // The CPU cannot write to the first 3 bits of the STAT register, so we protect them.
-    if (address == 0xFF42) { scy = value; }
-    if (address == 0xFF43) { scx = value; }
-    if (address == 0xFF44) { /* LY IS READ ONLY */ }
-    if (address == 0xFF45) { lyc = value; coincidence_check(); }
-    if (address == 0xFF46) { /* DMA */ }
-    if (address == 0xFF47) { bgp = value; }
-    if (address == 0xFF48) { obp0 = value; }
-    if (address == 0xFF49) { obp1 = value; }
-    if (address == 0xFF4A) { wy = value; }
-    if (address == 0xFF4B) { wx = value; }
-}
+    sort_sprites_by_priority(visible_sprites, count);
 
-uint8_t PPU::read(uint16_t address) const noexcept {
-    if (address == 0xFF40) { return lcd_control; }
-    if (address == 0xFF41) { return lcd_status | 0x80; } // The STAT.7 is not used; therefore, we follow the rule that it must be set to 1 on every read.
-    if (address == 0xFF42) { return scy; }
-    if (address == 0xFF43) { return scx; }
-    if (address == 0xFF44) { return ly; }
-    if (address == 0xFF45) { return lyc; }
-    if (address == 0xFF46) { return 0xFF; }
-    if (address == 0xFF47) { return bgp; }
-    if (address == 0xFF48) { return obp0; }
-    if (address == 0xFF49) { return obp1; }
-    if (address == 0xFF4A) { return wy; }
-    if (address == 0xFF4B) { return wx; }
-
-    return 0xFF;
-}
-
-void PPU::write_vram(uint16_t address, uint8_t value) noexcept {
-    vram[address] = value;
-}
-
-uint8_t PPU::read_vram(uint16_t address) const noexcept {
-    return vram[address];
-}
-
-void PPU::write_oam(uint16_t address, uint8_t value) noexcept {
-    oam[address] = value;
-}
-
-uint8_t PPU::read_oam(uint16_t address) const noexcept {
-    return oam[address];
+    for (int i = 0; i < count; i++) {
+        draw_sprite(visible_sprites[i], screen_y);
+    }
 }
 
 uint8_t PPU::read_framebuffer(uint8_t row, uint8_t col) const noexcept {
@@ -344,6 +359,7 @@ void PPU::set_ppu_mode(Modes mode) noexcept {
             // This mode is entered once all lines on the screen have been drawn. 
             // I use `set_frame_ready(true)` to notify the UI (I chose SDL2) that the screen has been fully drawn and is ready to be displayed.
             set_frame_ready(true);
+            window_line = 0;
             interrupt_controller.request_interrupt(InterruptTypes::v_blank);
             
             /*
@@ -406,16 +422,25 @@ void PPU::set_frame_ready(bool ready) noexcept {
     is_frame_ready = ready;
 }
 
-bool PPU::is_lcd_enabled() const noexcept {
-    return lcd_control & 0x80;
-}
 
 bool PPU::is_bg_window_enabled() const noexcept {
     return lcd_control & 0x01;
 }
 
+bool PPU::is_obj_enabled() const noexcept {
+    return lcd_control & 0x02;
+}
+
+bool PPU::is_tall_sprites_enabled() const noexcept {
+    return lcd_control & 0x04;
+}
+
 bool PPU::is_window_enabled() const noexcept {
     return lcd_control & 0x20;
+}
+
+bool PPU::is_lcd_enabled() const noexcept {
+    return lcd_control & 0x80;
 }
 
 void PPU::update_lcd_enabled(bool will_be_enabled) noexcept {
@@ -436,4 +461,100 @@ void PPU::update_lcd_enabled(bool will_be_enabled) noexcept {
         set_ppu_mode(Modes::horizontal_blank);
         lcd_status = (lcd_status & 0xFB);
     }
+}
+
+uint8_t PPU::find_visible_sprites(uint8_t screen_y, Sprite out_sprites[10]) const noexcept {
+    uint8_t sprite_size = is_tall_sprites_enabled() ? 16 : 8;
+    uint8_t count = 0;
+
+    for (size_t i = 0; i < 40 && count < 10; i++) {
+        uint8_t sprite_y = read_oam(i * 4 + 0);
+        int original_sprite_y = static_cast<int>(sprite_y) - 16;
+
+        if (screen_y >= original_sprite_y && screen_y < (original_sprite_y + sprite_size)) {
+            out_sprites[count] = Sprite{
+                read_oam(i * 4 + 0),
+                read_oam(i * 4 + 1),
+                read_oam(i * 4 + 2),
+                read_oam(i * 4 + 3),
+                static_cast<uint8_t>(i)
+            };
+            count++;
+        }
+    }
+
+    return count;
+}
+
+void PPU::sort_sprites_by_priority(Sprite sprites[10], uint8_t count) const noexcept {
+    for (int a = 0; a < count - 1; a++) {
+        for (int b = 0; b < count - 1 - a; b++) {
+            bool should_swap = (sprites[b].x < sprites[b + 1].x) ||
+                                (sprites[b].x == sprites[b + 1].x && sprites[b].oam_index < sprites[b + 1].oam_index);
+            if (should_swap) {
+                Sprite temp = sprites[b];
+                sprites[b] = sprites[b + 1];
+                sprites[b + 1] = temp;
+            }
+        }
+    }
+}
+
+void PPU::draw_sprite(const Sprite& s, uint8_t screen_y) noexcept {
+    uint8_t sprite_size = is_tall_sprites_enabled() ? 16 : 8;
+
+    int real_y = static_cast<int>(s.y) - 16;
+    int real_x = static_cast<int>(s.x) - 8;
+
+    bool y_flip      = s.attributes & 0x40;
+    bool x_flip      = s.attributes & 0x20;
+    bool bg_priority = s.attributes & 0x80;
+    bool palette_select = s.attributes & 0x10;
+
+    uint8_t sprite_palette = palette_select ? obp1 : obp0;
+
+    uint8_t tile_index = s.tile_index;
+    if (sprite_size == 16) {
+        tile_index &= 0xFE;
+    }
+
+    int row_in_sprite = screen_y - real_y;
+    if (y_flip) {
+        row_in_sprite = sprite_size - 1 - row_in_sprite;
+    }
+
+    uint8_t tile_offset = row_in_sprite / 8;
+    uint8_t row_in_tile = row_in_sprite % 8;
+
+    uint16_t tile_address = (0x8000 + (tile_index + tile_offset) * 16) - 0x8000;
+
+    uint8_t pixels[8][8];
+    decode_tile(tile_address, pixels);
+
+    for (int x = 0; x < 8; x++) {
+        int col_in_tile = x_flip ? (7 - x) : x;
+        uint8_t color_id = pixels[row_in_tile][col_in_tile];
+
+        if (color_id == 0) {
+            continue;
+        }
+
+        int target_x = real_x + x;
+        if (target_x < 0 || target_x >= static_cast<int>(RESOLUTION_WIDTH)) {
+            continue;
+        }
+
+        if (bg_priority) {
+            uint8_t existing = framebuffer[screen_y * RESOLUTION_WIDTH + target_x];
+            if (existing != 0) {
+                continue;
+            }
+        }
+
+        framebuffer[screen_y * RESOLUTION_WIDTH + target_x] = apply_palette(color_id, sprite_palette);
+    }
+}
+
+uint8_t PPU::apply_palette(uint8_t color_id, uint8_t palette) const noexcept {
+    return (palette >> (color_id * 2)) & 0x03;
 }

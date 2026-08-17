@@ -6,6 +6,14 @@
 
 class InterruptController;
 
+struct Sprite {
+    uint8_t y;
+    uint8_t x;
+    uint8_t tile_index;
+    uint8_t attributes;
+    uint8_t oam_index;
+};
+
 class PPU {
 public:
     explicit PPU(InterruptController &interrupt_controller) noexcept;
@@ -25,6 +33,11 @@ public:
     void render_scanline(uint8_t screen_y) noexcept;
     void render_background_line(uint8_t screen_y) noexcept;
     void render_window_line(uint8_t screen_y) noexcept;
+    void render_sprite_line(uint8_t screen_y) noexcept;
+
+    uint8_t find_visible_sprites(uint8_t screen_y, Sprite out_sprites[10]) const noexcept;
+    void sort_sprites_by_priority(Sprite sprites[10], uint8_t count) const noexcept;
+    void draw_sprite(const Sprite& s, uint8_t screen_y) noexcept;
 
     static constexpr uint8_t RESOLUTION_WIDTH  = 160;
     static constexpr uint8_t RESOLUTION_HEIGHT = 144;
@@ -44,6 +57,8 @@ public:
     [[nodiscard]] bool is_lcd_enabled() const noexcept;
     [[nodiscard]] bool is_bg_window_enabled() const noexcept;
     [[nodiscard]] bool is_window_enabled() const noexcept;
+    [[nodiscard]] bool is_obj_enabled() const noexcept;
+    [[nodiscard]] bool is_tall_sprites_enabled() const noexcept;
 
     void decode_tile(uint16_t address, uint8_t tile_pixels[8][8]) const noexcept;
     void fetch_tile_pixels(bool is_window, int row, int col, uint8_t out_pixels[8][8]) const noexcept;
@@ -55,6 +70,8 @@ public:
     [[nodiscard]] uint16_t resolve_tile_map_address(bool is_window, int row, int col) const noexcept;
     [[nodiscard]] uint16_t resolve_cycle_count_by_mode() const noexcept;
 
+    uint8_t apply_palette(uint8_t color_id, uint8_t palette) const noexcept;
+    
     uint8_t lcd_control;
     uint8_t lcd_status;
     uint8_t lyc; // Target Line
