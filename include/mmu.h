@@ -20,6 +20,7 @@ public:
     void write(uint16_t address, uint8_t value) noexcept;
     [[nodiscard]] uint8_t read(uint16_t address) noexcept;
 
+    [[nodiscard]] uint8_t read_for_dma(uint16_t address) const noexcept;
 private:
     IO &io;
     PPU &ppu;

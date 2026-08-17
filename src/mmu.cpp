@@ -18,6 +18,14 @@ void MMU::write(uint16_t address, uint8_t value) noexcept {
     timer.tick(4, *this);
     ppu.tick(4);
 
+    if (address == 0xFF46) {
+        uint16_t source = static_cast<uint16_t>(value) << 8;
+        for (int i = 0; i < 0xA0; i++) {
+            ppu.write_oam(i, read_for_dma(source + i));
+        }
+        return;
+    }
+
     if (address < 0x8000) {
         cartridge.write_rom(address, value);
         return;
@@ -73,6 +81,10 @@ uint8_t MMU::read(uint16_t address) noexcept {
     timer.tick(4, *this);
     ppu.tick(4);
     
+    if (address == 0xFF46) {
+        return 0xff;
+    }
+
     if (address < 0x8000) {
         return cartridge.read_rom(address);
     }
@@ -114,5 +126,22 @@ uint8_t MMU::read(uint16_t address) noexcept {
         return interrupt_controller.read_ie();
     }
 
+    return 0xff;
+}
+
+
+uint8_t MMU::read_for_dma(uint16_t address) const noexcept {
+    // OAM DMA Transfer does not use tick implementation.
+    // Because of that, I create a new read function to read.
+    if (address < 0x8000) return cartridge.read_rom(address);
+    if (address < 0xA000) return ppu.read_vram(address - 0x8000);
+    if (address < 0xC000) return cartridge.read_ram(address);
+    if (address < 0xE000) return wram[address - 0xC000];
+    if (address < 0xFE00) return wram[address - 0xE000];
+    if (address < 0xFEA0) return ppu.read_oam(address - 0xFE00);
+    if (address < 0xFF00) return 0xff;
+    if (address < 0xFF80) return io.read(address);
+    if (address < 0xFFFF) return hram[address - 0xFF80];
+    if (address == 0xFFFF) return interrupt_controller.read_ie();
     return 0xff;
 }
