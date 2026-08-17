@@ -58,9 +58,38 @@ void Gameboy::poll_event() noexcept {
     while (SDL_PollEvent(&event)) {
         switch (event.type)
         {
-            case SDL_QUIT: is_running = false;  break;
-            case SDL_KEYDOWN: break;
-            case SDL_KEYUP: break;
+            case SDL_QUIT: 
+                is_running = false;  
+                break;
+
+            case SDL_KEYDOWN:
+                switch (event.key.keysym.sym) {
+                    case SDLK_z:      joypad.press_key(Key::a);      break;
+                    case SDLK_x:      joypad.press_key(Key::b);      break;
+                    case SDLK_RETURN: joypad.press_key(Key::start);  break;
+                    case SDLK_RSHIFT: joypad.press_key(Key::select); break;
+                    case SDLK_UP:     joypad.press_key(Key::up);     break;
+                    case SDLK_DOWN:   joypad.press_key(Key::down);   break;
+                    case SDLK_LEFT:   joypad.press_key(Key::left);   break;
+                    case SDLK_RIGHT:  joypad.press_key(Key::right);  break;
+                    default: break;
+                }
+                break;
+
+            case SDL_KEYUP:
+                switch (event.key.keysym.sym) {
+                    case SDLK_z:      joypad.release_key(Key::a);      break;
+                    case SDLK_x:      joypad.release_key(Key::b);      break;
+                    case SDLK_RETURN: joypad.release_key(Key::start);  break;
+                    case SDLK_RSHIFT: joypad.release_key(Key::select); break;
+                    case SDLK_UP:     joypad.release_key(Key::up);     break;
+                    case SDLK_DOWN:   joypad.release_key(Key::down);   break;
+                    case SDLK_LEFT:   joypad.release_key(Key::left);   break;
+                    case SDLK_RIGHT:  joypad.release_key(Key::right); break;
+                    default: break;
+                }
+                break;
+
             default: break;
         }
     }
