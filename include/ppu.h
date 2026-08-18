@@ -29,24 +29,14 @@ public:
     [[nodiscard]] uint8_t read_oam(uint16_t address) const noexcept;
 
     [[nodiscard]] uint8_t read_framebuffer(uint8_t row, uint8_t col) const noexcept;
-    
-    void render_scanline(uint8_t screen_y) noexcept;
-    void render_background_line(uint8_t screen_y) noexcept;
-    void render_window_line(uint8_t screen_y) noexcept;
-    void render_sprite_line(uint8_t screen_y) noexcept;
-
-    uint8_t find_visible_sprites(uint8_t screen_y, Sprite out_sprites[10]) const noexcept;
-    void sort_sprites_by_priority(Sprite sprites[10], uint8_t count) const noexcept;
-    void draw_sprite(const Sprite& s, uint8_t screen_y) noexcept;
-
-    static constexpr uint8_t RESOLUTION_WIDTH  = 160;
-    static constexpr uint8_t RESOLUTION_HEIGHT = 144;
-    static constexpr uint8_t TILE_LENGHT       = 8;
-
     [[nodiscard]] bool is_ready_to_render() const noexcept;
+    
     void set_frame_ready(bool ready) noexcept;
+    void render_scanline(uint8_t screen_y) noexcept;
 
-    private:
+    static constexpr uint8_t RESOLUTION_WIDTH     = 160;
+    static constexpr uint8_t RESOLUTION_HEIGHT    = 144;
+private:
     enum class Modes : uint8_t {
         horizontal_blank = 0, // mode 0
         vertical_blank   = 1, // mode 1
@@ -60,11 +50,19 @@ public:
     [[nodiscard]] bool is_obj_enabled() const noexcept;
     [[nodiscard]] bool is_tall_sprites_enabled() const noexcept;
 
-    void decode_tile(uint16_t address, uint8_t tile_pixels[8][8]) const noexcept;
-    void fetch_tile_pixels(bool is_window, int row, int col, uint8_t out_pixels[8][8]) const noexcept;
+    void decode_tile_row(uint16_t address, uint8_t row, uint8_t out_row[8]) const noexcept;
+    void fetch_tile_pixel_row(bool is_window, int row, int col, uint8_t pixel_row_in_tile, uint8_t out_row[8]) const noexcept;
     void coincidence_check() noexcept;
     void set_ppu_mode(Modes mode) noexcept;
     void update_lcd_enabled(bool will_be_enabled) noexcept;
+
+    void render_background_line(uint8_t screen_y) noexcept;
+    void render_window_line(uint8_t screen_y) noexcept;
+    void render_sprite_line(uint8_t screen_y) noexcept;
+
+    uint8_t find_visible_sprites(uint8_t screen_y, Sprite out_sprites[10]) const noexcept;
+    void sort_sprites_by_priority(Sprite sprites[10], uint8_t count) const noexcept;
+    void draw_sprite(const Sprite& s, uint8_t screen_y) noexcept;
 
     [[nodiscard]] uint16_t resolve_tile_data_address(uint8_t tile_index) const noexcept;
     [[nodiscard]] uint16_t resolve_tile_map_address(bool is_window, int row, int col) const noexcept;
@@ -84,6 +82,16 @@ public:
     uint8_t wy;
     uint8_t wx;
     uint8_t window_line;
+    
+    const uint8_t SPRITE_Y_OFFSET      = 16;
+    const uint8_t SPRITE_X_OFFSET      = 8;
+    const uint8_t SPRITE_HEIGHT_NORMAL = 8;
+    const uint8_t SPRITE_HEIGHT_TALL   = 16;
+    const uint8_t MAX_OAM_ENTRIES      = 40;  
+    const uint8_t MAX_SPRITES_PER_LINE = 10;
+    const uint8_t TILE_MAP_SIZE        = 32;
+    const uint8_t TILE_SIZE_BYTES      = 16;
+    const uint8_t TILE_LENGHT          = 8;
 
     bool is_frame_ready;
     int cycle_count;

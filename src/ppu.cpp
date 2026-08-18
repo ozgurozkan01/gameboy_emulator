@@ -24,33 +24,38 @@ PPU::PPU(InterruptController &interrupt_controller) noexcept :
 {}
 
 void PPU::write(uint16_t address, uint8_t value) noexcept {
-    if (address == 0xFF40) { update_lcd_enabled(value & 0x80);  lcd_control = value; }
-    if (address == 0xFF41) { lcd_status = (lcd_status & 0x07) | (value & 0xF8); } // The CPU cannot write to the first 3 bits of the STAT register, so we protect them.
-    if (address == 0xFF42) { scy = value; }
-    if (address == 0xFF43) { scx = value; }
-    if (address == 0xFF44) { /* LY IS READ ONLY */ }
-    if (address == 0xFF45) { lyc = value; coincidence_check(); }
-    if (address == 0xFF47) { bgp = value; }
-    if (address == 0xFF48) { obp0 = value; }
-    if (address == 0xFF49) { obp1 = value; }
-    if (address == 0xFF4A) { wy = value; }
-    if (address == 0xFF4B) { wx = value; }
+    switch (address) {
+        case 0xFF40: update_lcd_enabled(value & 0x80); lcd_control = value; break;
+        case 0xFF41: lcd_status = (lcd_status & 0x07) | (value & 0xF8); break;
+        case 0xFF42: scy = value;  break;
+        case 0xFF43: scx = value;  break;
+        case 0xFF45: lyc = value; coincidence_check(); break;
+        case 0xFF47: bgp = value;  break;
+        case 0xFF48: obp0 = value; break;
+        case 0xFF49: obp1 = value; break;
+        case 0xFF4A: wy = value;   break;
+        case 0xFF4B: wx = value;   break;
+
+        default:                   break;
+    }
 }
 
 uint8_t PPU::read(uint16_t address) const noexcept {
-    if (address == 0xFF40) { return lcd_control; }
-    if (address == 0xFF41) { return lcd_status | 0x80; } // The STAT.7 is not used; therefore, we follow the rule that it must be set to 1 on every read.
-    if (address == 0xFF42) { return scy; }
-    if (address == 0xFF43) { return scx; }
-    if (address == 0xFF44) { return ly; }
-    if (address == 0xFF45) { return lyc; }
-    if (address == 0xFF47) { return bgp; }
-    if (address == 0xFF48) { return obp0; }
-    if (address == 0xFF49) { return obp1; }
-    if (address == 0xFF4A) { return wy; }
-    if (address == 0xFF4B) { return wx; }
-
-    return 0xFF;
+    switch (address) {
+        case 0xFF40: return lcd_control; 
+        case 0xFF41: return lcd_status | 0x80;  // The STAT.7 is not used; therefore, we follow the rule that it must be set to 1 on every read.
+        case 0xFF42: return scy; 
+        case 0xFF43: return scx; 
+        case 0xFF44: return ly; 
+        case 0xFF45: return lyc; 
+        case 0xFF47: return bgp; 
+        case 0xFF48: return obp0; 
+        case 0xFF49: return obp1; 
+        case 0xFF4A: return wy; 
+        case 0xFF4B: return wx; 
+        
+        default:     return 0xFF;
+    }
 }
 
 void PPU::write_vram(uint16_t address, uint8_t value) noexcept {
@@ -161,10 +166,10 @@ void PPU::render_window_line(uint8_t screen_y) noexcept {
         uint8_t tile_col          = window_x / TILE_LENGHT;
         uint8_t pixel_col_in_tile = window_x % TILE_LENGHT;
 
-        uint8_t pixels[8][8];
-        fetch_tile_pixels(true, tile_row, tile_col, pixels);
+        uint8_t pixel_row[TILE_LENGHT];
+        fetch_tile_pixel_row(true, tile_row, tile_col, pixel_row_in_tile, pixel_row);
 
-        framebuffer[screen_y * RESOLUTION_WIDTH + screen_x] = pixels[pixel_row_in_tile][pixel_col_in_tile];
+        framebuffer[screen_y * RESOLUTION_WIDTH + screen_x] = pixel_row[pixel_col_in_tile];
     }
 
     window_line++;
@@ -180,10 +185,10 @@ void PPU::render_background_line(uint8_t screen_y) noexcept {
 
     for (size_t col = 0; col <= RESOLUTION_WIDTH / TILE_LENGHT; col++)
     {
-        uint8_t tile_col = (scx_tile_offset + col) % 32;
+        uint8_t tile_col = (scx_tile_offset + col) % TILE_MAP_SIZE;
 
-        uint8_t pixels[8][8];
-        fetch_tile_pixels(false, tile_row, tile_col, pixels);
+        uint8_t pixel_row[TILE_LENGHT];
+        fetch_tile_pixel_row(false, tile_row, tile_col, pixel_row_in_tile, pixel_row);
 
         for (size_t x = 0; x < TILE_LENGHT; x++)
         {
@@ -193,13 +198,13 @@ void PPU::render_background_line(uint8_t screen_y) noexcept {
                 continue;
             }
 
-            framebuffer[screen_y * RESOLUTION_WIDTH + target_x] = apply_palette(pixels[pixel_row_in_tile][x], bgp);
+            framebuffer[screen_y * RESOLUTION_WIDTH + target_x] = apply_palette(pixel_row[x], bgp);
         }
     }
 }
 
 void PPU::render_sprite_line(uint8_t screen_y) noexcept {
-    Sprite visible_sprites[10];
+    Sprite visible_sprites[MAX_SPRITES_PER_LINE];
     uint8_t count = find_visible_sprites(screen_y, visible_sprites);
 
     sort_sprites_by_priority(visible_sprites, count);
@@ -213,7 +218,7 @@ uint8_t PPU::read_framebuffer(uint8_t row, uint8_t col) const noexcept {
     return framebuffer[row * RESOLUTION_WIDTH + col];
 }
 
-void PPU::fetch_tile_pixels(bool is_window, int row, int col, uint8_t out_pixels[8][8]) const noexcept {
+void PPU::fetch_tile_pixel_row(bool is_window, int row, int col, uint8_t pixel_row_in_tile, uint8_t out_row[8]) const noexcept {
     /*
         Screen   (20x18 tiles) — this is the area that the physical LCD can display. It is fixed and unchangeable; that is the limit of the hardware itself.
         Tile Map (32x32 tiles) — this is the size of the potential “world” stored in VRAM. It is larger than the screen.
@@ -234,38 +239,18 @@ void PPU::fetch_tile_pixels(bool is_window, int row, int col, uint8_t out_pixels
     // We still don't have a pixel value; we need to determine the address where the 8x8 data for the tile is stored in encoded form based on the index. 
     uint16_t data_address = resolve_tile_data_address(tile_index);
     // The decoding process converts the 8x8 data into 64 color palettes indexed from 0 to 3.
-    decode_tile(data_address, out_pixels);
+    decode_tile_row(data_address, pixel_row_in_tile, out_row);
 }
 
-void PPU::decode_tile(uint16_t address, uint8_t tile_pixels[8][8]) const noexcept {
-    
-    /*
-        $3C $7E
-        $42 $42
-        $42 $42
-        $42 $42
-        $7E $5E
-        $7E $0A
-        $7C $56
-        $38 $7C
-    */
+void PPU::decode_tile_row(uint16_t address, uint8_t row, uint8_t out_row[8]) const noexcept {
+    uint8_t low_byte  = read_vram(address + row * 2);
+    uint8_t high_byte = read_vram(address + row * 2 + 1);
 
-    for (size_t row = 0; row < 8; row++)
-    {
-        uint8_t low_byte  = read_vram(address + row * 2);
-        uint8_t high_byte = read_vram(address + row * 2 + 1);
-
-        for (size_t col = 0; col < 8; col++)
-        {
-            uint8_t bit_position = 7 - col;
-
-            uint8_t low_bit = (low_byte >> bit_position) & 0x01;
-            uint8_t high_bit = (high_byte >> bit_position) & 0x01;
-
-            uint8_t color_id = (high_bit << 1) | low_bit;
-
-            tile_pixels[row][col] = color_id;
-        }
+    for (size_t col = 0; col < TILE_LENGHT; col++) {
+        uint8_t bit_position = 7 - col;
+        uint8_t low_bit = (low_byte >> bit_position) & 0x01;
+        uint8_t high_bit = (high_byte >> bit_position) & 0x01;
+        out_row[col] = (high_bit << 1) | low_bit;
     }
 }
 
@@ -292,14 +277,14 @@ uint16_t PPU::resolve_tile_data_address(uint8_t tile_index) const noexcept {
             Adres:     0x8030 - 0x803F   ->  tile_index 3
             ...
         */
-        return (0x8000 + tile_index * 16) - 0x8000;
+        return (0x8000 + tile_index * TILE_SIZE_BYTES) - 0x8000;
     }
 
     // Signed address
     // Pointer address is started 0x9000 because address is signed
     // It may be negative and address can point 0x8800 minimum. 
     int8_t signed_index = static_cast<int8_t>(tile_index);
-    return( 0x9000 + signed_index * 16) - 0x8000;
+    return( 0x9000 + signed_index * TILE_SIZE_BYTES) - 0x8000;
 }
 
 uint16_t PPU::resolve_tile_map_address(bool is_window, int row, int col) const noexcept {
@@ -317,7 +302,7 @@ uint16_t PPU::resolve_tile_map_address(bool is_window, int row, int col) const n
     
     uint16_t map_start_address = is_second_map ? 0x9C00 : 0x9800;
 
-    return (map_start_address + row * 32 + col) - 0x8000;
+    return (map_start_address + row * TILE_MAP_SIZE + col) - 0x8000;
 }
 
 uint16_t PPU::resolve_cycle_count_by_mode() const noexcept {
@@ -460,12 +445,12 @@ void PPU::update_lcd_enabled(bool will_be_enabled) noexcept {
 }
 
 uint8_t PPU::find_visible_sprites(uint8_t screen_y, Sprite out_sprites[10]) const noexcept {
-    uint8_t sprite_size = is_tall_sprites_enabled() ? 16 : 8;
+    uint8_t sprite_size = is_tall_sprites_enabled() ? SPRITE_HEIGHT_TALL : SPRITE_HEIGHT_NORMAL;
     uint8_t count = 0;
 
-    for (size_t i = 0; i < 40 && count < 10; i++) {
+    for (size_t i = 0; i < MAX_OAM_ENTRIES && count < MAX_SPRITES_PER_LINE; i++) {
         uint8_t sprite_y = read_oam(i * 4 + 0);
-        int original_sprite_y = static_cast<int>(sprite_y) - 16;
+        int original_sprite_y = static_cast<int>(sprite_y) - SPRITE_Y_OFFSET;
 
         if (screen_y >= original_sprite_y && screen_y < (original_sprite_y + sprite_size)) {
             out_sprites[count] = Sprite{
@@ -497,20 +482,21 @@ void PPU::sort_sprites_by_priority(Sprite sprites[10], uint8_t count) const noex
 }
 
 void PPU::draw_sprite(const Sprite& s, uint8_t screen_y) noexcept {
-    uint8_t sprite_size = is_tall_sprites_enabled() ? 16 : 8;
+    int real_y = static_cast<int>(s.y) - SPRITE_Y_OFFSET;
+    int real_x = static_cast<int>(s.x) - SPRITE_X_OFFSET;
 
-    int real_y = static_cast<int>(s.y) - 16;
-    int real_x = static_cast<int>(s.x) - 8;
+    uint8_t sprite_size = is_tall_sprites_enabled() ? SPRITE_HEIGHT_TALL : SPRITE_HEIGHT_NORMAL;
 
-    bool y_flip      = s.attributes & 0x40;
-    bool x_flip      = s.attributes & 0x20;
-    bool bg_priority = s.attributes & 0x80;
+    bool y_flip         = s.attributes & 0x40;
+    bool x_flip         = s.attributes & 0x20;
+    bool bg_priority    = s.attributes & 0x80;
     bool palette_select = s.attributes & 0x10;
 
     uint8_t sprite_palette = palette_select ? obp1 : obp0;
 
     uint8_t tile_index = s.tile_index;
-    if (sprite_size == 16) {
+
+    if (sprite_size == SPRITE_HEIGHT_TALL) {
         tile_index &= 0xFE;
     }
 
@@ -519,17 +505,17 @@ void PPU::draw_sprite(const Sprite& s, uint8_t screen_y) noexcept {
         row_in_sprite = sprite_size - 1 - row_in_sprite;
     }
 
-    uint8_t tile_offset = row_in_sprite / 8;
-    uint8_t row_in_tile = row_in_sprite % 8;
+    uint8_t tile_offset = row_in_sprite / TILE_LENGHT;
+    uint8_t row_in_tile = row_in_sprite % TILE_LENGHT;
 
-    uint16_t tile_address = (0x8000 + (tile_index + tile_offset) * 16) - 0x8000;
+    uint16_t tile_address = (tile_index + tile_offset) * TILE_SIZE_BYTES;
 
-    uint8_t pixels[8][8];
-    decode_tile(tile_address, pixels);
+    uint8_t pixel_row[TILE_LENGHT];
+    decode_tile_row(tile_address, row_in_tile, pixel_row);
 
-    for (int x = 0; x < 8; x++) {
+    for (int x = 0; x < TILE_LENGHT; x++) {
         int col_in_tile = x_flip ? (7 - x) : x;
-        uint8_t color_id = pixels[row_in_tile][col_in_tile];
+        uint8_t color_id = pixel_row[col_in_tile];
 
         if (color_id == 0) {
             continue;
