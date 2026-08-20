@@ -1,5 +1,8 @@
 #include "../include/gameboy.h"
 
+#include <chrono>
+#include <thread>
+
 Gameboy::Gameboy(const std::string& rom_path) noexcept :
     timer(interrupt_controller),
     joypad(interrupt_controller), 
@@ -21,31 +24,41 @@ Gameboy::Gameboy(const std::string& rom_path) noexcept :
 
     init_screen();
 }
-
 void Gameboy::init_screen() noexcept {
     SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
 
     window = SDL_CreateWindow(cartridge.get_title().c_str(), SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, WINDOW_WIDTH, WINDOW_HEIGHT, SDL_WINDOW_SHOWN);
-
-    if (window == nullptr) {}
-
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
 
-    if (renderer == nullptr) {}
+    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
+                                 SDL_TEXTUREACCESS_STREAMING,
+                                 ppu.RESOLUTION_WIDTH, ppu.RESOLUTION_HEIGHT);
 }
 
 void Gameboy::run() noexcept {
+    using clock = std::chrono::steady_clock;
+    const auto frame_duration = std::chrono::microseconds(16742); // ~59.7 Hz GB refresh
+
     while (is_running) {
-    #if DEBUGGER_MODE
-        debugger.print();
-    #endif
-        cpu.execute_instructions();
+        auto frame_start = clock::now();
+
+        uint32_t cycles_this_frame = 0;
+        while (cycles_this_frame < 70224 && is_running) {
+            uint32_t before = cpu.get_total_cycles();
+            cpu.execute_instructions();
+            cycles_this_frame += (cpu.get_total_cycles() - before);
+        }
+
         poll_event();
-        
-        if (ppu.is_ready_to_render())
-        {
+
+        if (ppu.is_ready_to_render()) {
             render_frame();
             ppu.set_frame_ready(false);
+        }
+
+        auto elapsed = clock::now() - frame_start;
+        if (elapsed < frame_duration) {
+            std::this_thread::sleep_for(frame_duration - elapsed);
         }
     }
 
@@ -97,26 +110,18 @@ void Gameboy::poll_event() noexcept {
 }
 
 void Gameboy::render_frame() noexcept {
-    const uint8_t SCALE = WINDOW_WIDTH / ppu.RESOLUTION_WIDTH;
+    static uint32_t pixels[ppu.RESOLUTION_WIDTH * ppu.RESOLUTION_HEIGHT];
 
-    for (size_t row = 0; row < ppu.RESOLUTION_HEIGHT; row++)
-    {
-        for (size_t col = 0; col < ppu.RESOLUTION_WIDTH; col++)
-        {
+    for (size_t row = 0; row < ppu.RESOLUTION_HEIGHT; row++) {
+        for (size_t col = 0; col < ppu.RESOLUTION_WIDTH; col++) {
             uint8_t color_index = ppu.read_framebuffer(row, col);
-            SDL_Color color = GBColors::PALETTE[color_index];
-            
-            SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
-
-            SDL_Rect rect;
-            rect.x = col * SCALE;
-            rect.y = row * SCALE;
-            rect.w = SCALE;
-            rect.h = SCALE;
-
-            SDL_RenderFillRect(renderer, &rect);
+            SDL_Color c = GBColors::PALETTE[color_index];
+            pixels[row * ppu.RESOLUTION_WIDTH + col] = (c.a << 24) | (c.r << 16) | (c.g << 8) | c.b;
         }
     }
 
+    SDL_UpdateTexture(texture, nullptr, pixels, ppu.RESOLUTION_WIDTH * sizeof(uint32_t));
+    SDL_RenderClear(renderer);
+    SDL_RenderCopy(renderer, texture, nullptr, nullptr);  // otomatik WINDOW boyutuna ölçekler
     SDL_RenderPresent(renderer);
 }
