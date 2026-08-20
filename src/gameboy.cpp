@@ -27,12 +27,9 @@ Gameboy::Gameboy(const std::string& rom_path) noexcept :
 void Gameboy::init_screen() noexcept {
     SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
 
-    window = SDL_CreateWindow(cartridge.get_title().c_str(), SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, WINDOW_WIDTH, WINDOW_HEIGHT, SDL_WINDOW_SHOWN);
+    window   = SDL_CreateWindow(cartridge.get_title().c_str(), SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, WINDOW_WIDTH, WINDOW_HEIGHT, SDL_WINDOW_SHOWN);
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
-
-    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
-                                 SDL_TEXTUREACCESS_STREAMING,
-                                 ppu.RESOLUTION_WIDTH, ppu.RESOLUTION_HEIGHT);
+    texture  = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, ppu.RESOLUTION_WIDTH, ppu.RESOLUTION_HEIGHT);
 }
 
 void Gameboy::run() noexcept {
