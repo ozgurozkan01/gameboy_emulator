@@ -17,8 +17,8 @@ Joypad::Joypad(InterruptController &interrupt_controller) noexcept :
 uint8_t Joypad::compute_lower_nibble() const noexcept {
     uint8_t lower_nibble = 0x0f;
 
-    bool buttons_selected = (joyp & 0x10) == 0;
-    bool dpad_selected    = (joyp & 0x20) == 0;
+    bool buttons_selected = (joyp & 0x20) == 0;
+    bool dpad_selected    = (joyp & 0x10) == 0;
 
     if (buttons_selected) {
         if (button_a)      lower_nibble &= ~0x01;
