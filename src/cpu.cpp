@@ -26,9 +26,7 @@ CPU::CPU(MMU &mmu, PPU &ppu, InterruptController &interrupt_controller, Timer &t
 
 void CPU::execute_instructions() noexcept {
     if (is_halted) {
-        timer.tick(4, mmu);
-        ppu.tick(4);
-        update_clock_cycles(4);
+        tick_internal();
 
         if (interrupt_controller.has_pending_interrupt()) {
             is_halted = false;
@@ -756,7 +754,7 @@ void CPU::execute_instructions() noexcept {
             pc++;
             break;
         case 0xdf:
-            rst(4);
+            rst(3);
             break;
         case 0xe0:
             ldh_write(mmu.read(pc + 1));
@@ -777,7 +775,7 @@ void CPU::execute_instructions() noexcept {
             pc++;
             break;
         case 0xe7:
-            rst(5);
+            rst(4);
             break;
         case 0xe8:
         {
@@ -1904,7 +1902,7 @@ void CPU::update_clock_cycles(uint8_t cycle) noexcept {
 }
 
 void CPU::tick_internal() noexcept {
-    timer.tick(4, mmu);
+    timer.tick(4);
     ppu.tick(4);
     update_clock_cycles(4);
 }
