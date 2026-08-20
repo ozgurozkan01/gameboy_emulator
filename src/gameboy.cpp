@@ -1,6 +1,7 @@
 #include "../include/gameboy.h"
 
-Gameboy::Gameboy(const std::string& rom_path) noexcept : 
+Gameboy::Gameboy(const std::string& rom_path) noexcept :
+    timer(interrupt_controller),
     joypad(interrupt_controller), 
     ppu(interrupt_controller),
     io(interrupt_controller, joypad, timer, ppu), 
