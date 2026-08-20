@@ -122,6 +122,6 @@ void Gameboy::render_frame() noexcept {
 
     SDL_UpdateTexture(texture, nullptr, pixels, ppu.RESOLUTION_WIDTH * sizeof(uint32_t));
     SDL_RenderClear(renderer);
-    SDL_RenderCopy(renderer, texture, nullptr, nullptr);  // otomatik WINDOW boyutuna ölçekler
+    SDL_RenderCopy(renderer, texture, nullptr, nullptr);
     SDL_RenderPresent(renderer);
 }
