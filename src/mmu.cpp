@@ -15,7 +15,7 @@ MMU::MMU(InterruptController &interrupt_controller, Cartridge &cartridge, Timer 
 {}
 
 void MMU::write(uint16_t address, uint8_t value) noexcept {
-    timer.tick(4, *this);
+    timer.tick(4);
     ppu.tick(4);
 
     if (address == 0xFF46) {
@@ -78,7 +78,7 @@ void MMU::write(uint16_t address, uint8_t value) noexcept {
 }
 
 uint8_t MMU::read(uint16_t address) noexcept {
-    timer.tick(4, *this);
+    timer.tick(4);
     ppu.tick(4);
     
     if (address == 0xFF46) {
