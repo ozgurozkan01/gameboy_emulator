@@ -47,6 +47,7 @@ private:
 
     SDL_Window   * window;
     SDL_Renderer * renderer;
+    SDL_Texture  * texture;
 
     bool is_running;
 
