@@ -4,13 +4,13 @@
 #include <iostream>
 #include <stdint.h>
 
-class MMU;
+class InterruptController;
 
 class Timer {
 public:
-    Timer() = default;
+    Timer( InterruptController &interrupt_controller);
     
-    void tick(uint8_t cycle, MMU &mmu) noexcept;
+    void tick(uint8_t cycle) noexcept;
 
     void write(uint16_t address, uint8_t value) noexcept;
     [[nodiscard]] uint8_t read(uint16_t address) const noexcept;
@@ -26,6 +26,8 @@ private:
     uint8_t tima{};
     uint8_t tma{};
     uint8_t tac{};
+
+    InterruptController &interrupt_controller;
 };
 
 #endif

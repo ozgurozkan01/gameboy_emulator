@@ -1,7 +1,11 @@
 #include "../include/timer.h"
-#include "../include/mmu.h"
+#include "../include/interrupt_controller.h"
 
-void Timer::tick(uint8_t cycle, MMU &mmu) noexcept {
+Timer::Timer( InterruptController &interrupt_controller) : 
+    interrupt_controller(interrupt_controller)
+{}
+
+void Timer::tick(uint8_t cycle) noexcept {
     div_counter += cycle;
 
     if (div_counter >= 256)
@@ -21,9 +25,7 @@ void Timer::tick(uint8_t cycle, MMU &mmu) noexcept {
             
             if (tima == 0xFF) {
                 tima = tma;
-                
-                uint8_t interrupt_flag = mmu.read(0xFF0F);
-                mmu.write(0xFF0F, interrupt_flag | 0x04); 
+                interrupt_controller.request_interrupt(InterruptTypes::timer);  // doğrudan, MMU üzerinden değil
             } 
             
             else {
