@@ -7,6 +7,9 @@
 #include <string_view>
 #include <vector>
 
+#include "mbc/mbc0.h"
+#include "mbc/mbc1.h"
+
 namespace cartridge_header {
     constexpr uint16_t entry_point          = 0x100;
     constexpr uint16_t logo                 = 0x104;
@@ -116,10 +119,14 @@ private:
     [[nodiscard]] std::string resolve_title();
     [[nodiscard]] std::string resolve_license_code();
     [[nodiscard]] std::string resolve_version_number();
+    [[nodiscard]] std::size_t resolve_ram_size(RamSize ram_size) const noexcept;
+    [[nodiscard]] std::unique_ptr<MBC> resolve_mbc(CartridgeType cartridge_type, std::vector<uint8_t>& rom_data, std::vector<uint8_t>& ram_data) const noexcept;
 
     void parse_header() noexcept;
     void print_header() noexcept;
 
+    std::unique_ptr<MBC> mbc;
+    
     std::vector<uint8_t> rom_data = {};
     std::vector<uint8_t> ram_data = {};
     

@@ -1,4 +1,5 @@
 #include "../include/cartridge.h"
+
 #include <fstream>
 #include <filesystem>
 #include <unordered_map>
@@ -259,6 +260,16 @@ bool Cartridge::load_rom(std::string path) noexcept{
 
     print_header();
 
+    size_t ram_size_bytes = resolve_ram_size(ram_size);
+    if (ram_size_bytes > 0) {
+        ram_data.resize(ram_size_bytes, 0x00);
+    }
+
+    mbc = resolve_mbc(cartridge_type, rom_data, ram_data);
+    if (!mbc) {
+        return false;
+    }
+
     return true;
 }
 
@@ -483,34 +494,57 @@ bool Cartridge::verify_rom_size() const noexcept {
     return true;
 }
 
+std::size_t Cartridge::resolve_ram_size(RamSize ram_size) const noexcept {
+    switch (ram_size) {
+        case RamSize::none:   return 0;
+        case RamSize::kb_8:   return 8192;
+        case RamSize::kb_32:  return 32768;
+        case RamSize::kb_64:  return 65536;
+        case RamSize::kb_128: return 131072;
+        default:              return 0;
+    }
+}
+
+std::unique_ptr<MBC> Cartridge::resolve_mbc(CartridgeType cartridge_type, std::vector<uint8_t>& rom_data, std::vector<uint8_t>& ram_data) const noexcept {
+    switch (cartridge_type) {
+        case CartridgeType::rom_only:
+            return std::make_unique<MBC0>(rom_data, ram_data);
+
+        case CartridgeType::mbc1:
+        case CartridgeType::mbc1_ram:
+        case CartridgeType::mbc1_ram_battery:
+            return std::make_unique<MBC1>(rom_data, ram_data);
+
+        default:
+            std::cerr << "[CARTRIDGE ERROR]: UNSUPPORTED MBC Type: " 
+                       << static_cast<int>(cartridge_type) << std::endl;
+            return nullptr;
+    }
+}
+
 void Cartridge::write_rom(uint16_t address, uint8_t value) noexcept {
-    (void)address;
-    (void)value;
+    if (mbc != nullptr) {
+        mbc->write_rom(address, value);
+    }
 }
 
 uint8_t Cartridge::read_rom(uint16_t address) const noexcept {
-    if (address < rom_data.size()) {
-        return rom_data[address];
+    if (mbc != nullptr) {
+        return mbc->read_rom(address);
     }
-
     return 0xFF;
 }
 
 void Cartridge::write_ram(uint16_t address, uint8_t value) noexcept {
-    uint16_t offset = address - 0xA000;
-    
-    if (offset < ram_data.size()) {
-        ram_data[offset] = value;
+    if (mbc != nullptr) {
+        mbc->write_ram(address, value);
     }
 }
 
 uint8_t Cartridge::read_ram(uint16_t address) const noexcept {
-    uint16_t offset = address - 0xA000;
-
-    if (offset < ram_data.size()) {
-        return ram_data[offset];
+    if (mbc != nullptr) {
+        return mbc->read_ram(address);
     }
-
     return 0xFF;
 }
 
