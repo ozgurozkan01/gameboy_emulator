@@ -25,17 +25,25 @@ PPU::PPU(InterruptController &interrupt_controller) noexcept :
 
 void PPU::write(uint16_t address, uint8_t value) noexcept {
     switch (address) {
-        case 0xFF40: update_lcd_enabled(value & 0x80); lcd_control = value; break;
-        case 0xFF41: lcd_status = (lcd_status & 0x07) | (value & 0xF8); break;
-        case 0xFF42: scy = value;  break;
-        case 0xFF43: scx = value;  break;
-        case 0xFF45: lyc = value; coincidence_check(); break;
+        case 0xFF40:
+            update_lcd_enabled(value & 0x80);
+            lcd_control = value;
+            break;
+        case 0xFF41: 
+            lcd_status = (lcd_status & 0x07) | (value & 0xF8); break;
+        case 0xFF42:
+            scy = value;
+            break;
+        case 0xFF43:
+            scx = value;
+            break;
+        case 0xFF45: 
+            lyc = value; coincidence_check(); break;
         case 0xFF47: bgp = value;  break;
         case 0xFF48: obp0 = value; break;
         case 0xFF49: obp1 = value; break;
         case 0xFF4A: wy = value;   break;
         case 0xFF4B: wx = value;   break;
-
         default:                   break;
     }
 }
@@ -75,6 +83,7 @@ uint8_t PPU::read_oam(uint16_t address) const noexcept {
 }
 
 void PPU::tick(uint8_t cycle) noexcept {
+    dot_counter += cycle;
 
     /*
         If LCD Control.7 disabled, then hardware in the gameboy cuts the signal (clock)
@@ -104,12 +113,13 @@ void PPU::tick(uint8_t cycle) noexcept {
         // V-Blank - MODE 1
         else if (ppu_mode == Modes::vertical_blank) {
             ly++;
-            coincidence_check();
 
             if (ly >= 154)  {
                 ly = 0;
                 set_ppu_mode(Modes::oam_scan);
             }
+
+            coincidence_check();
         }
 
         // H-Blank - MODE 0
@@ -135,13 +145,14 @@ void PPU::tick(uint8_t cycle) noexcept {
 
 void PPU::render_scanline(uint8_t screen_y) noexcept {
     if (!is_bg_window_enabled()) {
-        // When the display is disabled the screen is blank, which on DMG is displayed as a white “whiter” than color #0.
         std::fill_n(&framebuffer[screen_y * RESOLUTION_WIDTH], RESOLUTION_WIDTH, 0);
-        return;
+    } 
+    
+    else {
+        render_background_line(screen_y);
+        render_window_line(screen_y);
     }
 
-    render_background_line(screen_y);
-    render_window_line(screen_y);
     if (is_obj_enabled()) {
         render_sprite_line(screen_y);
     }
@@ -440,7 +451,7 @@ void PPU::update_lcd_enabled(bool will_be_enabled) noexcept {
         ly = 0;
         cycle_count = 0;
         set_ppu_mode(Modes::horizontal_blank);
-        lcd_status = (lcd_status & 0xFB);
+        coincidence_check();
     }
 }
 
@@ -539,4 +550,8 @@ void PPU::draw_sprite(const Sprite& s, uint8_t screen_y) noexcept {
 
 uint8_t PPU::apply_palette(uint8_t color_id, uint8_t palette) const noexcept {
     return (palette >> (color_id * 2)) & 0x03;
+}
+
+uint64_t PPU::get_dot_counter() const noexcept {
+    return dot_counter;
 }

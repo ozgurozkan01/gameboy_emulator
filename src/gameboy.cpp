@@ -34,28 +34,44 @@ void Gameboy::init_screen() noexcept {
 
 void Gameboy::run() noexcept {
     using clock = std::chrono::steady_clock;
-    const auto frame_duration = std::chrono::microseconds(16742); // ~59.7 Hz GB refresh
+    constexpr uint32_t CYCLES_PER_FRAME = 70224; 
+    const auto frame_duration = std::chrono::nanoseconds(16742706);
+
+    auto fps_timer  = clock::now();
+    auto next_frame = clock::now();
+    int frame_count = 0;
 
     while (is_running) {
-        auto frame_start = clock::now();
-
-        uint32_t cycles_this_frame = 0;
-        while (cycles_this_frame < 70224 && is_running) {
-            uint32_t before = cpu.get_total_cycles();
-            cpu.execute_instructions();
-            cycles_this_frame += (cpu.get_total_cycles() - before);
-        }
-
         poll_event();
+
+        const uint64_t frame_start_dots = ppu.dot_counter;
+        ppu.set_frame_ready(false);
+
+        while (is_running &&
+               !ppu.is_ready_to_render() &&
+               (ppu.dot_counter - frame_start_dots) < CYCLES_PER_FRAME)
+        {
+            cpu.execute_instructions();
+        }
 
         if (ppu.is_ready_to_render()) {
             render_frame();
             ppu.set_frame_ready(false);
+            frame_count++;
         }
 
-        auto elapsed = clock::now() - frame_start;
-        if (elapsed < frame_duration) {
-            std::this_thread::sleep_for(frame_duration - elapsed);
+        next_frame += frame_duration;
+        auto now = clock::now();
+        if (next_frame > now) {
+            std::this_thread::sleep_until(next_frame);
+        } else if (now - next_frame > std::chrono::milliseconds(100)) {
+            next_frame = now;
+        }
+
+        if (clock::now() - fps_timer >= std::chrono::seconds(1)) {
+            std::cout << "[FPS] " << frame_count << "\n";
+            frame_count = 0;
+            fps_timer = clock::now();
         }
     }
 

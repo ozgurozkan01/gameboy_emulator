@@ -36,7 +36,7 @@ public:
 
     static constexpr uint8_t RESOLUTION_WIDTH     = 160;
     static constexpr uint8_t RESOLUTION_HEIGHT    = 144;
-private:
+
     enum class Modes : uint8_t {
         horizontal_blank = 0, // mode 0
         vertical_blank   = 1, // mode 1
@@ -69,7 +69,9 @@ private:
     [[nodiscard]] uint16_t resolve_cycle_count_by_mode() const noexcept;
 
     uint8_t apply_palette(uint8_t color_id, uint8_t palette) const noexcept;
-    
+
+    [[nodiscard]] uint64_t get_dot_counter() const noexcept;
+
     uint8_t lcd_control;
     uint8_t lcd_status;
     uint8_t lyc; // Target Line
@@ -95,6 +97,7 @@ private:
 
     bool is_frame_ready;
     int cycle_count;
+    uint64_t dot_counter = 0;
 
     std::array<uint8_t, 0x2000>  vram{};
     std::array<uint8_t, 0xa0>    oam{};
