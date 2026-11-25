@@ -21,6 +21,8 @@ public:
     [[nodiscard]] uint8_t read(uint16_t address) noexcept;
 
     [[nodiscard]] uint8_t read_for_dma(uint16_t address) const noexcept;
+
+    std::array<uint8_t, 0x2000> wram{};
 private:
     IO &io;
     PPU &ppu;
@@ -28,7 +30,6 @@ private:
     Cartridge &cartridge;
     InterruptController &interrupt_controller;
 
-    std::array<uint8_t, 0x2000> wram{};
     std::array<uint8_t, 0x7f>   hram{};
 };
 

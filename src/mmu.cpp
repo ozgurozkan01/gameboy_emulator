@@ -22,6 +22,8 @@ void MMU::write(uint16_t address, uint8_t value) noexcept {
         uint16_t source = static_cast<uint16_t>(value) << 8;
         for (int i = 0; i < 0xA0; i++) {
             ppu.write_oam(i, read_for_dma(source + i));
+            timer.tick(4);
+            ppu.tick(4);
         }
         return;
     }
