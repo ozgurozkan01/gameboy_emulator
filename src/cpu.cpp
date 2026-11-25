@@ -27,27 +27,21 @@ CPU::CPU(MMU &mmu, PPU &ppu, InterruptController &interrupt_controller, Timer &t
 void CPU::execute_instructions() noexcept {
     if (is_halted) {
         tick_internal();
-
         if (interrupt_controller.has_pending_interrupt()) {
             is_halted = false;
         }
-
         return;
-    }
-
-    if (interrupt_controller.get_pending_ei()) {
-        interrupt_controller.reset_pending_ei();
-        interrupt_controller.set_ime();
     }
 
     if (interrupt_controller.get_ime() && interrupt_controller.has_pending_interrupt()) {
         execute_interrupts();
         return;
     }
-    
+
+    const bool enable_ime_after = interrupt_controller.get_pending_ei();
+
     bool is_current_instruction_bugged = is_halt_bugged;
     is_halt_bugged = false;
-    // This is for returning old pc after halt bug activated.
     const uint16_t pc_before_execution = pc;
 
     const uint8_t opcode = mmu.read(pc);
@@ -894,9 +888,13 @@ void CPU::execute_instructions() noexcept {
             exit(-1);
     }
 
-    if (is_current_instruction_bugged)
-    {
+    if (is_current_instruction_bugged) {
         pc = pc_before_execution;
+    }
+
+    if (enable_ime_after && interrupt_controller.get_pending_ei()) {
+        interrupt_controller.reset_pending_ei();
+        interrupt_controller.set_ime();
     }
 }
 
