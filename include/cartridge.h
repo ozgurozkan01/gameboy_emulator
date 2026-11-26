@@ -99,7 +99,7 @@ public:
 
     [[nodiscard]] bool load_rom(std::string rom_path) noexcept;
 
-    void write_rom(uint16_t address, uint8_t value) noexcept;
+    void write_mbc_register(uint16_t address, uint8_t value) noexcept;
     [[nodiscard]] uint8_t read_rom(uint16_t address) const noexcept;
     
     void write_ram(uint16_t address, uint8_t value) noexcept;

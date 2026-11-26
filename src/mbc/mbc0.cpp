@@ -1,7 +1,7 @@
 #include "../../include/mbc/mbc0.h"
 
 MBC0::MBC0(const std::vector<uint8_t>& rom_ref, std::vector<uint8_t>& ram_ref) noexcept
-    : rom(rom_ref), ram(ram_ref) {}
+    : MBC(rom, ram) {}
     
 uint8_t MBC0::read_rom(uint16_t address) const noexcept {
     if (address >= rom.size()) {
@@ -10,7 +10,7 @@ uint8_t MBC0::read_rom(uint16_t address) const noexcept {
     return rom[address];
 }
 
-void MBC0::write_rom(uint16_t address, uint8_t value) noexcept {
+void MBC0::write_mbc_register(uint16_t address, uint8_t value) noexcept {
 }
 
 uint8_t MBC0::read_ram(uint16_t address) const noexcept {

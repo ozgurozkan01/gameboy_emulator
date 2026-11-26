@@ -1,21 +1,7 @@
 #include "../../include/mbc/mbc1.h"
-#include <iostream>
-
-namespace {
-constexpr size_t ROM_BANK_SIZE = 0x4000;
-constexpr size_t RAM_BANK_SIZE = 0x2000;
-}
 
 MBC1::MBC1(const std::vector<uint8_t>& rom, std::vector<uint8_t>& ram) noexcept
-    : rom(rom), ram(ram) {}
-
-size_t MBC1::rom_bank_count() const noexcept {
-    return rom.size() / ROM_BANK_SIZE;
-}
-
-size_t MBC1::ram_bank_count() const noexcept {
-    return ram.empty() ? 0 : ram.size() / RAM_BANK_SIZE;
-}
+    : MBC(rom, ram) {}
 
 size_t MBC1::current_rom_bank() const noexcept {
     size_t bank = (static_cast<size_t>(bank2) << 5) | rom_bank_low;
@@ -52,7 +38,7 @@ uint8_t MBC1::read_rom(uint16_t address) const noexcept {
     return rom[index];
 }
 
-void MBC1::write_rom(uint16_t address, uint8_t value) noexcept {
+void MBC1::write_mbc_register(uint16_t address, uint8_t value) noexcept {
     if (address <= 0x1FFF) {
         ram_enabled = (value & 0x0F) == 0x0A;
     } else if (address <= 0x3FFF) {

@@ -522,9 +522,9 @@ std::unique_ptr<MBC> Cartridge::resolve_mbc(CartridgeType cartridge_type, std::v
     }
 }
 
-void Cartridge::write_rom(uint16_t address, uint8_t value) noexcept {
+void Cartridge::write_mbc_register(uint16_t address, uint8_t value) noexcept {
     if (mbc != nullptr) {
-        mbc->write_rom(address, value);
+        mbc->write_mbc_register(address, value);
     }
 }
 
