@@ -515,9 +515,16 @@ std::unique_ptr<MBC> Cartridge::resolve_mbc(CartridgeType cartridge_type, std::v
         case CartridgeType::mbc1_ram_battery:
             return std::make_unique<MBC1>(rom_data, ram_data);
 
+        case CartridgeType::mbc3_timer_battery:
+        case CartridgeType::mbc3_timer_ram_battery:
+        case CartridgeType::mbc3:
+        case CartridgeType::mbc3_ram:
+        case CartridgeType::mbc3_ram_battery:
+            return std::make_unique<MBC3>(rom_data, ram_data);
+
         default:
-            std::cerr << "[CARTRIDGE ERROR]: UNSUPPORTED MBC Type: " 
-                       << static_cast<int>(cartridge_type) << std::endl;
+            std::cerr << "[CARTRIDGE ERROR]: UNSUPPORTED MBC Type: "
+                      << static_cast<int>(cartridge_type) << std::endl;
             return nullptr;
     }
 }

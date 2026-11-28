@@ -1,6 +1,6 @@
 #include "../../include/mbc/mbc0.h"
 
-MBC0::MBC0(const std::vector<uint8_t>& rom_ref, std::vector<uint8_t>& ram_ref) noexcept
+MBC0::MBC0(const std::vector<uint8_t>& rom, std::vector<uint8_t>& ram) noexcept
     : MBC(rom, ram) {}
     
 uint8_t MBC0::read_rom(uint16_t address) const noexcept {

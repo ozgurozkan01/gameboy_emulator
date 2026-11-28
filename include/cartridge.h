@@ -9,6 +9,7 @@
 
 #include "mbc/mbc0.h"
 #include "mbc/mbc1.h"
+#include "mbc/mbc3.h"
 
 namespace cartridge_header {
     constexpr uint16_t entry_point          = 0x100;

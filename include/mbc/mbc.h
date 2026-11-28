@@ -2,6 +2,8 @@
 #define MBC_H
 
 #include <cstdint>
+#include <cstddef>
+#include <vector>
 
 class MBC{
 public:
