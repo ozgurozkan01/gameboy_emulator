@@ -29,7 +29,7 @@ void MMU::write(uint16_t address, uint8_t value) noexcept {
     }
 
     if (address < 0x8000) {
-        cartridge.write_rom(address, value);
+        cartridge.write_mbc_register(address, value);
         return;
     }
     
